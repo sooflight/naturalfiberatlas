@@ -1393,7 +1393,11 @@ export function GridView({
               const profileOpacity = (isDetailMode && !isSelected) ? 0 : 1;
 
               const knownVisible = visibleIds ?? lastBrowseVisibleIdsRef.current;
-              const wasOnScreen = knownVisible ? knownVisible.has(fiber.id) : index < initialMountCount;
+              const wasOnScreen = !fiber
+                ? false
+                : knownVisible
+                  ? knownVisible.has(fiber.id)
+                  : index < initialMountCount;
               /* Detail mode mounts every cell (plate layout can land on any of them). */
               const isMounted = isVirtual ? true : isDetailMode || wasOnScreen;
               /* A card that is hidden behind a detail plate and was never on screen has no reason
