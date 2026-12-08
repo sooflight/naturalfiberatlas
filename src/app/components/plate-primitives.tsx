@@ -121,7 +121,7 @@ export const labelFs = { fontSize: "clamp(10px, 3.5cqi, 13px)", fontWeight: 700 
 export const bodyFs = { fontSize: "clamp(12px, 3.8cqi, 16px)", lineHeight: 1.55 } as const;
 export const heroFs = { fontSize: "clamp(13px, 4.5cqi, 18px)", fontWeight: 400, lineHeight: 1.25 } as const;
 export const valueFs = { fontSize: "clamp(14px, 5.5cqi, 24px)", fontWeight: 500 } as const;
-export const tagFs = { fontSize: "clamp(9px, 3cqi, 12px)", fontWeight: 500 } as const;
+export const tagFs = { fontSize: "clamp(10px, 3cqi, 12px)", fontWeight: 500 } as const;
 
 /** Properties plate — tag chips and label/value cells share this surface */
 export const propertiesCellSurface =
@@ -129,7 +129,7 @@ export const propertiesCellSurface =
 
 /** Container-responsive type for Properties metadata rows and tag text */
 export const propertiesPlateLabelStyle = {
-  fontSize: "clamp(8px, 2.8cqi, 11px)",
+  fontSize: "clamp(10px, 2.8cqi, 11px)",
   fontWeight: 600,
 } as const;
 export const propertiesPlateValueStyle = {
@@ -140,7 +140,7 @@ export const propertiesPlateValueStyle = {
 /** Screen-plate overrides (slightly larger bounds for the expanded view) */
 export const screenBodyFs = { ...bodyFs, lineHeight: 1.65 } as const;
 export const screenHeroFs = { ...heroFs, fontSize: "clamp(12px, 4.5cqi, 20px)" } as const;
-export const screenTagFs = { ...tagFs, fontSize: "clamp(8px, 3cqi, 13px)" } as const;
+export const screenTagFs = { ...tagFs, fontSize: "clamp(10px, 3cqi, 13px)" } as const;
 
 /* ══════════════════════════════════════════════════════════
    §5 — Density map — used by DetailCard and ScreenPlate
@@ -391,7 +391,7 @@ export function StackedDataRows({
           {/* Icon + label row */}
           <div className="flex items-center gap-[clamp(3px,1cqi,5px)]">
             <r.icon size={11} className={`${T.tertiary} flex-shrink-0`} />
-            <span className={`tracking-[0.15em] uppercase ${T.tertiary}`} style={{ fontSize: "clamp(8px, 2.8cqi, 10px)", fontWeight: 700 }}>{r.label}</span>
+            <span className={`tracking-[0.15em] uppercase ${T.tertiary}`} style={{ fontSize: "clamp(10px, 2.8cqi, 10px)", fontWeight: 700 }}>{r.label}</span>
           </div>
           {/* Value */}
           <span className={valueClass} style={{ fontSize: "clamp(11px, 4.5cqi, 20px)", fontWeight: 500 }}>{r.value}</span>
@@ -416,7 +416,7 @@ export function StackedDataRowsExpanded({
           {i > 0 && <div className={`w-full h-px bg-white/[0.06] mb-[${sp.xs}]`} />}
           <div className="flex items-center gap-[clamp(3px,1.2cqi,6px)]">
             <r.icon size={13} className={`${T.tertiary} flex-shrink-0`} />
-            <span className={`tracking-[0.15em] uppercase ${T.tertiary}`} style={{ fontSize: "clamp(9px, 3cqi, 12px)", fontWeight: 700 }}>{r.label}</span>
+            <span className={`tracking-[0.15em] uppercase ${T.tertiary}`} style={{ fontSize: "clamp(10px, 3cqi, 12px)", fontWeight: 700 }}>{r.label}</span>
           </div>
           <span className={T.primary} style={{ fontSize: "clamp(14px, 5.5cqi, 24px)", fontWeight: 500 }}>{r.value}</span>
         </div>

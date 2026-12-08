@@ -654,7 +654,7 @@ export function MobileDetailView({
                   <span
                     className="whitespace-nowrap px-1.5 py-0.5 rounded transition-all duration-300"
                     style={{
-                      fontSize: "8px",
+                      fontSize: "10px",
                       letterSpacing: "0.1em",
                       textTransform: "uppercase" as const,
                       fontWeight: 600,

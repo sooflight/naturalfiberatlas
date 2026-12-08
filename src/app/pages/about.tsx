@@ -4,6 +4,7 @@
 
 import { Link } from "react-router";
 import { useAdminMode, useAtlasData } from "../context/atlas-data-context";
+import { isPublicBrowseCatalogProfileId } from "../data/public-catalog-gate";
 import { ArrowLeft, Leaf, Globe, BookOpen, FlaskConical } from "lucide-react";
 import { ATLAS_PILL_BASE_CLASS, ATLAS_PILL_IDLE_CLASS, NAV_FONT_STYLE } from "../components/atlas-shared";
 import { useEffect, useRef, useState } from "react";
@@ -107,8 +108,9 @@ function FeatureCard({
 
 export function AboutPage() {
   const { adminMode } = useAdminMode();
-  const { fiberIndex } = useAtlasData();
-  const profileCount = fiberIndex.filter((f) => f.category !== "navigation-parent").length;
+  const { fibers } = useAtlasData();
+  /* Same rule as the browse grid and the header count, so the two numbers always agree. */
+  const profileCount = fibers.filter((f) => isPublicBrowseCatalogProfileId(f.id, f.status)).length;
 
   const heroRef = useRef<HTMLDivElement>(null);
   const heroVisible = useOnScreen(heroRef, "0px");

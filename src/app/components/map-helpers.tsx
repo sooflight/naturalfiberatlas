@@ -680,7 +680,7 @@ export function SustainabilityRadar({ values, showValues }: { values: RadarMetri
             <v.icon size={10} className="text-[#5D9A6D]/70" />
             <span
               className="text-white/40 mt-[1px] whitespace-nowrap"
-              style={{ fontSize: "clamp(7px, 2.5cqi, 10px)" }}
+              style={{ fontSize: "clamp(10px, 2.5cqi, 10px)" }}
             >
               {v.label}{showValues ? ` ${v.value}` : ""}
             </span>

@@ -117,7 +117,7 @@ function RatingRow({ icon: Icon, label, value, max = 5, iconColor }: { icon: Rea
   return (
     <div className={`flex items-center gap-[${sp.xs}]`}>
       <Icon size={12} className={`${iconColor} flex-shrink-0`} />
-      <span className={`tracking-[0.1em] uppercase ${T.tertiary} flex-shrink-0`} style={{ fontSize: "clamp(9px, 3cqi, 12px)", fontWeight: 600, width: "clamp(36px, 20cqi, 95px)" }}>{label}</span>
+      <span className={`tracking-[0.1em] uppercase ${T.tertiary} flex-shrink-0`} style={{ fontSize: "clamp(10px, 3cqi, 12px)", fontWeight: 600, width: "clamp(36px, 20cqi, 95px)" }}>{label}</span>
       <div className="flex-1 h-[clamp(3px,0.8cqi,5px)] rounded-full bg-white/[0.12] overflow-hidden">
         <div className={`h-full rounded-full bg-[${neutA}] transition-[width] duration-700`} style={{ width: `${(value / max) * 100}%` }} />
       </div>
@@ -261,7 +261,7 @@ export function InsightPlate({ fiber, half }: { fiber: FiberProfile; half: 1 | 2
             <div className={`w-[${sp.md}] h-px bg-[${warmA}]/30 shrink-0`} />
             <span
               className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`}
-              style={{ fontSize: "clamp(8px, 2.5cqi, 10px)" }}
+              style={{ fontSize: "clamp(10px, 2.5cqi, 10px)" }}
             >
               {fiber.name} — {half === 1 ? "Origins" : half === 2 ? "Depth" : "Context"}
             </span>
@@ -320,10 +320,10 @@ export function SilkVariantPlate({
         <div className={`min-h-full flex flex-col justify-center gap-[${sp.sm}]`}>
           <p className={`${T.secondary} detail-prose`}>{variant.about}</p>
           <div className="shrink-0">
-            <span className={T.muted} style={{ fontSize: "clamp(8px, 2.6cqi, 10px)", letterSpacing: "0.14em", textTransform: "uppercase" }}>
+            <span className={T.muted} style={{ fontSize: "clamp(10px, 2.6cqi, 10px)", letterSpacing: "0.14em", textTransform: "uppercase" }}>
               Common Use
             </span>
-            <p className={T.tertiary} style={{ fontSize: "clamp(9px, 2.8cqi, 11px)", lineHeight: 1.35 }}>
+            <p className={T.tertiary} style={{ fontSize: "clamp(10px, 2.8cqi, 11px)", lineHeight: 1.35 }}>
               {applications}
             </p>
           </div>
@@ -358,7 +358,7 @@ function QuotePlatePullFromAbout({ fiber, pullQuote }: { fiber: FiberProfile; pu
           </div>
           <div className={`flex items-center gap-[${sp.xs}]`}>
             <div className={`w-[${sp.md}] h-px bg-[${warmA}]/30 shrink-0`} />
-            <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(8px, 2.5cqi, 10px)" }}>{fiber.name}</span>
+            <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(10px, 2.5cqi, 10px)" }}>{fiber.name}</span>
           </div>
         </div>
       </DetailScrollRegion>
@@ -391,7 +391,7 @@ function QuotePlateCurated({ visibleQuotes }: { visibleQuotes: QuoteEntry[] }) {
               </div>
               <div className={`flex items-center gap-[${sp.xs}]`}>
                 <div className={`w-[${sp.md}] h-px bg-[${warmA}]/30 shrink-0`} />
-                <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(8px, 2.2cqi, 10px)" }}>
+                <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(10px, 2.2cqi, 10px)" }}>
                   {q.attribution}
                 </span>
               </div>
@@ -485,7 +485,7 @@ export function RegionsPlate({ fiber }: { fiber: FiberProfile }) {
                       ? `border-[${neutA}]/70 bg-[${neutA}]/16 text-white/92`
                       : "border-white/[0.12] bg-white/[0.03] text-white/[0.62] hover:text-white/[0.86]"
                   }`}
-                  style={{ fontSize: "clamp(9px, 2.8cqi, 11px)", letterSpacing: "0.04em" }}
+                  style={{ fontSize: "clamp(10px, 2.8cqi, 11px)", letterSpacing: "0.04em" }}
                   onMouseEnter={() => setHoveredChipIndex(index)}
                   onMouseLeave={() => setHoveredChipIndex(null)}
                   onFocus={() => setHoveredChipIndex(index)}
@@ -708,7 +708,7 @@ export function SeeAlsoPlate({ fiber, onSelect }: { fiber: FiberProfile; onSelec
               </div>
               <div className="flex-1 min-w-0">
                 <span className={`${T.primary} uppercase tracking-[0.1em] block [overflow-wrap:anywhere] group-hover/see-also:text-white transition-colors`} style={{ fontSize: "clamp(10px, 3.5cqi, 14px)", fontWeight: 500 }}>{r.name}</span>
-                <span className={`${T.muted} block [overflow-wrap:anywhere]`} style={{ fontSize: "clamp(9px, 2.8cqi, 12px)" }}>{r.subtitle}</span>
+                <span className={`${T.muted} block [overflow-wrap:anywhere]`} style={{ fontSize: "clamp(10px, 2.8cqi, 12px)" }}>{r.subtitle}</span>
               </div>
               <ArrowRight size={12} className={`${T.muted} flex-shrink-0 group-hover/see-also:text-white/[0.48] transition-colors`} />
             </button>
@@ -815,7 +815,7 @@ export function ProcessPlate({ fiber }: { fiber: FiberProfile }) {
                     className={`rounded-full bg-[${neutA}]/10 border border-[${neutA}]/25 flex items-center justify-center shrink-0`}
                     style={{ width: "clamp(22px, 6.5cqi, 32px)", height: "clamp(22px, 6.5cqi, 32px)" }}
                   >
-                    <span className={`text-[${neutA}]/70`} style={{ fontSize: "clamp(9px, 2.8cqi, 13px)", fontWeight: 700 }}>{i + 1}</span>
+                    <span className={`text-[${neutA}]/70`} style={{ fontSize: "clamp(10px, 2.8cqi, 13px)", fontWeight: 700 }}>{i + 1}</span>
                   </div>
                   {i < steps.length - 1 && <div className={`flex-1 w-px min-h-[8px] bg-white/[${ink.ghost}]`} />}
                 </div>
@@ -916,14 +916,14 @@ export function YouTubeEmbedPlate({
           <Youtube size={9} className={`${plateIcon.card} shrink-0`} aria-hidden />
           <span
             className="tracking-[0.18em] uppercase text-white/[0.82] truncate"
-            style={{ fontSize: "clamp(7px, 2.2cqi, 9px)", fontWeight: 500 }}
+            style={{ fontSize: "clamp(10px, 2.2cqi, 10px)", fontWeight: 500 }}
           >
             Video
           </span>
         </div>
         <span
           className={`${T.muted} uppercase tracking-[0.12em] shrink-0`}
-          style={{ fontSize: "clamp(6px, 1.8cqi, 8px)", fontWeight: 600 }}
+          style={{ fontSize: "clamp(10px, 1.8cqi, 10px)", fontWeight: 600 }}
         >
           YouTube
         </span>
@@ -939,7 +939,7 @@ export function YouTubeEmbedPlate({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`inline-flex items-center gap-1 shrink-0 rounded-md border border-white/[0.1] bg-white/[0.04] px-[clamp(6px,1.8cqi,10px)] py-[clamp(3px,1cqi,5px)] ${T.secondary} transition-colors hover:bg-white/[0.07] hover:text-white/[0.88] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#5D9A6D]/50`}
-                style={{ fontSize: "clamp(8px, 2.5cqi, 10px)", fontWeight: 600, letterSpacing: "0.06em" }}
+                style={{ fontSize: "clamp(10px, 2.5cqi, 10px)", fontWeight: 600, letterSpacing: "0.06em" }}
               >
                 <ExternalLink size={10} className="opacity-70" aria-hidden />
                 Watch
