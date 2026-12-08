@@ -116,6 +116,8 @@ interface ScreenPlateProps {
   initialCellIndex?: number;
   /** Disambiguates multiple Quote slides when `initialCellIndex` is shared (e.g. mobile). */
   initialQuoteChunkSlot?: number;
+  /** Disambiguates multiple YouTube embed slides for the same plate type. */
+  initialYoutubeEmbedSlot?: number;
   /** Ordered list of all navigable plates for this fiber (storytelling order) */
   plates: ScreenPlateEntry[];
   /** Bounding rect of the source grid cell — morph origin */
@@ -197,6 +199,7 @@ export function ScreenPlate({
   initialPlateType,
   initialCellIndex,
   initialQuoteChunkSlot,
+  initialYoutubeEmbedSlot,
   plates,
   sourceRect,
   getCellRect,
@@ -220,9 +223,11 @@ export function ScreenPlate({
 
   const initialIndex = useMemo(() => {
     const matchesSlotDisambiguators = (p: ScreenPlateEntry) => {
-      if (initialPlateType === "youtubeEmbed") return true;
       if (initialPlateType === "quote" && initialQuoteChunkSlot !== undefined) {
         return (p.quoteChunkSlot ?? 0) === initialQuoteChunkSlot;
+      }
+      if (initialPlateType === "youtubeEmbed" && initialYoutubeEmbedSlot !== undefined) {
+        return (p.youtubeEmbedSlot ?? 0) === initialYoutubeEmbedSlot;
       }
       return true;
     };
@@ -239,7 +244,7 @@ export function ScreenPlate({
       (p) => p.plateType === initialPlateType && matchesSlotDisambiguators(p),
     );
     return idx >= 0 ? idx : 0;
-  }, [plates, initialPlateType, initialCellIndex, initialQuoteChunkSlot]);
+  }, [plates, initialPlateType, initialCellIndex, initialQuoteChunkSlot, initialYoutubeEmbedSlot]);
 
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [entered, setEntered] = useState(false);
@@ -258,9 +263,12 @@ export function ScreenPlate({
 
   /* ── Track exit state ── */
   const isExitingRef = useRef(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       isExitingRef.current = true;
     };
   }, []);
@@ -305,7 +313,9 @@ export function ScreenPlate({
     if (scrollRafRef.current != null) cancelAnimationFrame(scrollRafRef.current);
     scrollRafRef.current = requestAnimationFrame(() => {
       scrollRafRef.current = null;
-      syncIndexFromScroll();
+      if (mountedRef.current) {
+        syncIndexFromScroll();
+      }
     });
   }, [syncIndexFromScroll]);
 
@@ -644,7 +654,7 @@ export function ScreenPlate({
     </motion.div>
   );
 
-  if (typeof document === "undefined") {
+  if (typeof document === "undefined" || !document.body) {
     return null;
   }
 

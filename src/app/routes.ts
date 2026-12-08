@@ -11,11 +11,12 @@
 import { createBrowserRouter, Navigate, useParams, type RouteObject } from "react-router";
 import { createElement, lazy, Suspense } from "react";
 import { FiberRouteOutlet } from "./pages/fiber-profile-route";
+import { HomeAtlasLayout } from "./pages/home";
 import { RootLayout } from "./layouts/root-layout";
 import { NotFoundPage } from "./pages/not-found";
 import { RouteErrorPage } from "./pages/route-error";
 import { AdminRedirectPage } from "./pages/admin-redirect";
-import { preloadHomeRoute, preloadAboutRoute } from "./route-preload";
+import { AboutPage } from "./pages/about";
 import { isAdminEnabled } from "./config/admin-access";
 import { getAdminFeatureFlags, type AdminFeatureFlags } from "./config/admin-feature-flags";
 import { resolveCanonicalFiberId } from "./data/fiber-id-redirects";
@@ -69,16 +70,6 @@ function WorkbenchFiberRedirect() {
 /** Index leaf under atlas layout — content lives in parent `HomeAtlasLayout`; this satisfies RR7 leaf route contract */
 function AtlasIndexLeaf() {
   return null;
-}
-
-async function loadHomeRoute() {
-  const mod = await preloadHomeRoute();
-  return { Component: mod.HomeAtlasLayout };
-}
-
-async function loadAboutRoute() {
-  const mod = await preloadAboutRoute();
-  return { Component: mod.AboutPage };
 }
 
 /** Shown during initial hydration while lazy public routes load (silences Router HydrateFallback warning). */
@@ -142,8 +133,9 @@ export function buildAppRoutes(
       errorElement: createElement(RouteErrorPage),
       children: [
         {
-          lazy: loadHomeRoute,
-          hydrateFallbackElement: publicRouteHydrateFallback,
+          /* Eager shell: avoid RR `lazy()` → dynamic import("./pages/home"), which can receive
+           * index.html (wrong MIME) on mobile when chunk URLs/cache/deploy skew. */
+          Component: HomeAtlasLayout,
           errorElement: createElement(RouteErrorPage),
           children: [
             { index: true, Component: AtlasIndexLeaf },
@@ -155,9 +147,10 @@ export function buildAppRoutes(
           ],
         },
         {
+          /* Eager load: avoid RR `lazy()` → dynamic import("./pages/about"), which can receive
+           * index.html (wrong MIME) on mobile when chunk URLs/cache/deploy skew. */
           path: "about",
-          lazy: loadAboutRoute,
-          hydrateFallbackElement: publicRouteHydrateFallback,
+          Component: AboutPage,
           errorElement: createElement(RouteErrorPage),
         },
         ...buildAdminRoutes(adminEnabled, flags),

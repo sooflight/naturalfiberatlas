@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAppRoutes } from "./routes";
+import { HomeAtlasLayout } from "./pages/home";
 import type { AdminFeatureFlags } from "./config/admin-feature-flags";
 import type { RouteObject } from "react-router";
 
@@ -56,9 +57,8 @@ function getAtlasShellRoute(adminEnabled: boolean, flags: AdminFeatureFlags) {
   const children = root.children ?? [];
   return children.find(
     (route) =>
-      "lazy" in route
-      && typeof route.lazy === "function"
-      && route.children?.some((c) => "index" in c && c.index === true),
+      route.children?.some((c) => "index" in c && c.index === true)
+      && route.children?.some((c) => "path" in c && c.path === "fiber/:fiberId"),
   );
 }
 
@@ -113,16 +113,11 @@ describe("route access controls", () => {
     expect(paths).toContain("fiber/:fiberId");
   });
 
-  it("lazy-loads the atlas shell (pathless layout wrapping index + fiber)", async () => {
+  it("eager-mounts the atlas shell (pathless layout wrapping index + fiber)", () => {
     const route = getAtlasShellRoute(false, makeFlags());
     expect(route).toBeDefined();
-    expect(route && "Component" in route ? route.Component : undefined).toBeUndefined();
-    if (!route || !("lazy" in route) || typeof route.lazy !== "function") {
-      throw new Error("expected atlas shell route to be lazy loaded");
-    }
-    const resolved = await route.lazy();
-    expect(resolved).toHaveProperty("Component");
-    expect(resolved.Component?.name).toBe("HomeAtlasLayout");
+    expect(route && "lazy" in route ? route.lazy : undefined).toBeUndefined();
+    expect(route && "Component" in route ? route.Component : undefined).toBe(HomeAtlasLayout);
     const fiberChild = route.children?.find((c) => "path" in c && c.path === "fiber/:fiberId");
     expect(fiberChild).toBeDefined();
   });

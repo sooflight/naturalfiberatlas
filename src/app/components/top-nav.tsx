@@ -35,6 +35,7 @@ import { useImagePipeline } from "../context/image-pipeline";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
 import { NfaMark } from "./nfa-mark";
 import { useIsMobile } from "./ui/use-mobile";
+import { ATLAS_MOBILE_DOCUMENT_SCROLL_HTML_CLASS } from "../utils/atlas-visual-viewport-height";
 
 function usePageFadeCSS() {
   useEffect(() => {
@@ -89,7 +90,12 @@ function useAnimatedBorderCSS() {
   }, []);
 }
 
-function FadeImg({ className, style, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
+interface FadeImgProps extends ImgHTMLAttributes<HTMLImageElement> {
+  /** When true, uses eager loading and high fetch priority for LCP optimization */
+  priority?: boolean;
+}
+
+function FadeImg({ className, style, priority, ...props }: FadeImgProps) {
   const [loaded, setLoaded] = useState(false);
   const pipeline = useImagePipeline();
   const originalSrc = typeof props.src === "string" ? props.src : undefined;
@@ -108,6 +114,8 @@ function FadeImg({ className, style, ...props }: ImgHTMLAttributes<HTMLImageElem
       src={transformedSrc}
       fallbackSrc={fallbackSrc}
       className={className}
+      loading={priority ? "eager" : "lazy"}
+      {...(priority ? ({ fetchpriority: "high" } as Record<string, string>) : {})}
       style={{ ...style, opacity: loaded ? 1 : 0, transition: "opacity 0.4s ease-in-out" }}
       onLoad={() => setLoaded(true)}
     />
@@ -138,9 +146,8 @@ const ATLAS_AMBIENT_BG = "var(--atlas-ambient-bg, #111111)";
 const ATLAS_AMBIENT_TRANSITION = "background-color 2s ease";
 /**
  * Chrome tiers (top → bottom):
- * 1) Wordmark + search — frosted bar over the grid.
- * 2) Category strip (“L1”): root portals (Plant / Animal / …) or breadcrumb path — still present when category nav is shown.
- * 3) Subcategory drawer: one or two `ChildrenStrip` rows over a single full-height frosted layer (same paint as (2)).
+ * - Desktop: one frosted bar (wordmark + search), then category strip (L1) and subcategory drawer (L2/L3) below.
+ * - Mobile: fixed frosted wordmark row; search + L1 + drawer share one scroll-collapsible frosted block (overlay; fixed scroll spacer).
  */
 const ATLAS_CHROME_GLASS_RGBA = "rgba(17, 17, 17, 0.4)";
 
@@ -208,6 +215,7 @@ function PortalThumb({
   isActiveSegment,
   isHovered,
   isMobile,
+  priority,
   onClick,
   onMouseEnter,
 }: {
@@ -216,6 +224,7 @@ function PortalThumb({
   isActiveSegment: boolean;
   isHovered: boolean;
   isMobile: boolean;
+  priority?: boolean;
   onClick: () => void;
   onMouseEnter?: () => void;
 }) {
@@ -236,7 +245,7 @@ function PortalThumb({
         <div className="atlas-border-inner w-full" style={{ borderRadius: cfg.imgRadius }}>
           <div className="relative w-full overflow-hidden" style={{ aspectRatio: "4 / 3", borderRadius: cfg.imgRadius }}>
             {thumbUrl ? (
-              <FadeImg src={thumbUrl} alt={node?.label || nodeId} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+              <FadeImg src={thumbUrl} alt={node?.label || nodeId} priority={priority} className="absolute inset-0 w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-neutral-900"><FileText size={14} className="text-white/30" /></div>
             )}
@@ -254,12 +263,14 @@ function PathSegment({
   nodeId,
   isActive,
   isMobile,
+  priority,
   onClick,
   onMouseEnter,
 }: {
   nodeId: string;
   isActive: boolean;
   isMobile: boolean;
+  priority?: boolean;
   onClick: () => void;
   onMouseEnter?: () => void;
 }) {
@@ -273,7 +284,7 @@ function PathSegment({
         <div className="atlas-border-inner w-full" style={{ borderRadius: PATH_SEG.imgRadius }}>
           <div className="relative w-full overflow-hidden" style={{ aspectRatio: "4 / 3", borderRadius: PATH_SEG.imgRadius }}>
             {thumbUrl ? (
-              <FadeImg src={thumbUrl} alt={node?.label || nodeId} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+              <FadeImg src={thumbUrl} alt={node?.label || nodeId} priority={priority} className="absolute inset-0 w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-neutral-900"><FileText size={14} className="text-white/30" /></div>
             )}
@@ -312,6 +323,9 @@ function AllSegment({
     </button>
   );
 }
+
+/** Number of initial nav thumbs to prioritize on mobile for LCP optimization */
+const MOBILE_NAV_PRIORITY_COUNT = 2;
 
 function ChildrenStrip({
   nodes,
@@ -360,16 +374,17 @@ function ChildrenStrip({
       <div className="absolute right-0 top-0 bottom-0 w-10 pointer-events-none z-10" style={{ background: `linear-gradient(to left, ${edgeFade}, transparent)` }} />
       <div ref={scrollRef} className="overflow-x-auto" onMouseLeave={handleMouseLeave}>
         <div className="flex items-end px-4 sm:px-[3%]" style={{ gap: STRIP_THUMB_GAP, paddingTop: 8, paddingBottom: 8, width: "fit-content", minWidth: "100%", justifyContent: "flex-start" }}>
-          {nodes.map((node) => {
+          {nodes.map((node, index) => {
             const isActive = activeId === node.id;
             const thumbUrl = getThumbUrl(node.id);
+            const priority = isMobile && index < MOBILE_NAV_PRIORITY_COUNT;
             return (
               <button key={node.id} ref={isActive ? activeRef : undefined} onClick={() => onSelect(node.id)} onMouseEnter={!isMobile ? () => handleEnter(node.id) : undefined} onMouseLeave={!isMobile ? debouncedLeave : undefined} className="group flex flex-col items-center shrink-0 cursor-pointer" style={{ width: STRIP_THUMB.width, contain: "layout style" }}>
                 <div className={`w-full ${isActive ? "atlas-active-border" : "atlas-idle-border"}`} style={{ borderRadius: STRIP_THUMB.borderRadius }}>
                   <div className="atlas-border-inner w-full" style={{ borderRadius: STRIP_THUMB.imgRadius }}>
                     <div className="relative w-full overflow-hidden" style={{ aspectRatio: "4 / 3", borderRadius: STRIP_THUMB.imgRadius }}>
                       {thumbUrl ? (
-                        <FadeImg src={thumbUrl} alt={node.label} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                        <FadeImg src={thumbUrl} alt={node.label} priority={priority} className="absolute inset-0 w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center bg-neutral-900"><FileText size={14} className="text-white/30" /></div>
                       )}
@@ -416,6 +431,28 @@ function TopNavInner({
   children,
 }: TopNavProps) {
   const isMobile = useIsMobile();
+  /** Mobile atlas: use document scrolling instead of a nested overflow-y scrollport (#5). */
+  const mobileDocumentScroll = isMobile;
+  const documentScrollRoot: HTMLElement | null =
+    typeof document !== "undefined"
+      ? ((document.scrollingElement ?? document.documentElement) as HTMLElement | null)
+      : null;
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (!mobileDocumentScroll) {
+      document.documentElement.classList.remove(ATLAS_MOBILE_DOCUMENT_SCROLL_HTML_CLASS);
+      window.dispatchEvent(new Event("resize"));
+      return;
+    }
+    document.documentElement.classList.add(ATLAS_MOBILE_DOCUMENT_SCROLL_HTML_CLASS);
+    window.dispatchEvent(new Event("resize"));
+    return () => {
+      document.documentElement.classList.remove(ATLAS_MOBILE_DOCUMENT_SCROLL_HTML_CLASS);
+      window.dispatchEvent(new Event("resize"));
+    };
+  }, [mobileDocumentScroll]);
+
   usePageFadeCSS();
   const { committedPath, setCommittedPath, searchQuery, setSearchQuery, clearFilter } = useNavFilter();
   const [selectedPath, setSelectedPath] = useState<string[]>([]);
@@ -426,6 +463,9 @@ function TopNavInner({
   const [childrenOpenOnMobile, setChildrenOpenOnMobile] = useState(false);
   const [atlasScrollPortEl, setAtlasScrollPortEl] = useState<HTMLDivElement | null>(null);
   const navStripMeasureRef = useRef<HTMLDivElement>(null);
+  const mobileSecondaryMeasureRef = useRef<HTMLDivElement>(null);
+  const mobileSecondaryMeasureRafRef = useRef<number | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const mainScrollTopGutterRef = useRef<HTMLDivElement>(null);
   const scrollNavRafRef = useRef<number | null>(null);
   const [navHideScrollThresholdPx, setNavHideScrollThresholdPx] = useState(0);
@@ -486,8 +526,11 @@ function TopNavInner({
     : 0;
 
   const prefersReducedMotion = usePrefersReducedMotion();
+  /** For logo rotation: use window as scroll target for reliable mobile scroll events */
+  const logoScrollTarget: Window | HTMLElement | null =
+    typeof window !== "undefined" && mobileDocumentScroll ? window : atlasScrollPortEl;
   const { nfaMarkTransformHostRef, nfaMarkHostStyle } = useNfaMarkScrollRotation(
-    atlasScrollPortEl,
+    logoScrollTarget,
     prefersReducedMotion,
   );
   /** Drawer height only — frosted glass is on the parent column so one `backdrop-filter` covers L1 + L2/L3. */
@@ -504,6 +547,7 @@ function TopNavInner({
   const pinNavStripOnScroll = breadcrumbFilterRowActive;
 
   const [navStripMeasuredHeight, setNavStripMeasuredHeight] = useState<number | null>(null);
+  const [mobileSecondaryMeasuredHeight, setMobileSecondaryMeasuredHeight] = useState<number | null>(null);
   const [navStripHiddenByScroll, setNavStripHiddenByScroll] = useState(false);
   const navCategoryScrollCollapsed = navStripHiddenByScroll && !pinNavStripOnScroll;
 
@@ -516,6 +560,13 @@ function TopNavInner({
         : undefined;
 
   const categoryNavSlotStyle = useMemo((): CSSProperties => {
+    if (isMobile) {
+      return {
+        minHeight: 0,
+        flexShrink: 0,
+        pointerEvents: hideCategoryNavStrip ? "none" : undefined,
+      };
+    }
     const style: CSSProperties = {
       height: navStripSlotHeight,
       minHeight: navCategoryScrollCollapsed ? 0 : undefined,
@@ -526,6 +577,7 @@ function TopNavInner({
     }
     return style;
   }, [
+    isMobile,
     hideCategoryNavStrip,
     navCategoryScrollCollapsed,
     navStripMeasuredHeight,
@@ -535,6 +587,7 @@ function TopNavInner({
 
   const categoryNavChromeColumnStyle = useMemo((): CSSProperties => {
     const glass = atlasChromeGlassRowStyle(prefersReducedMotion, { omitTopInset: true });
+    if (isMobile) return glass;
     if (prefersReducedMotion) return glass;
     return {
       ...glass,
@@ -544,7 +597,25 @@ function TopNavInner({
         : "translateY(0)",
       transition: `${glass.transition}, opacity ${NAV_CATEGORY_SCROLL_COLLAPSE_MS}ms ${TRANSITION_EASE}, transform ${NAV_CATEGORY_SCROLL_COLLAPSE_MS}ms ${TRANSITION_EASE}`,
     };
-  }, [navCategoryScrollCollapsed, prefersReducedMotion]);
+  }, [isMobile, navCategoryScrollCollapsed, prefersReducedMotion]);
+
+  const mobileSecondaryChromeStyle = useMemo((): CSSProperties | undefined => {
+    if (!isMobile) return undefined;
+    const style: CSSProperties = {
+      overflow: "hidden",
+      pointerEvents: navCategoryScrollCollapsed ? "none" : "auto",
+    };
+    if (navCategoryScrollCollapsed) {
+      style.height = 0;
+      style.minHeight = 0;
+    } else if (mobileSecondaryMeasuredHeight != null) {
+      style.height = mobileSecondaryMeasuredHeight;
+    }
+    if (!prefersReducedMotion && mobileSecondaryMeasuredHeight != null) {
+      style.transition = `height ${NAV_CATEGORY_SCROLL_COLLAPSE_MS}ms ${TRANSITION_EASE}`;
+    }
+    return style;
+  }, [isMobile, mobileSecondaryMeasuredHeight, navCategoryScrollCollapsed, prefersReducedMotion]);
 
   const navStripMeasureRafRef = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -570,6 +641,33 @@ function TopNavInner({
     };
   }, [isMobile, hasPath, stripHeight]);
 
+  useLayoutEffect(() => {
+    if (!isMobile) {
+      setMobileSecondaryMeasuredHeight(null);
+      return;
+    }
+    const el = mobileSecondaryMeasureRef.current;
+    if (!el) return;
+    const flush = () => {
+      mobileSecondaryMeasureRafRef.current = null;
+      setMobileSecondaryMeasuredHeight(el.offsetHeight);
+    };
+    const schedule = () => {
+      if (mobileSecondaryMeasureRafRef.current != null) return;
+      mobileSecondaryMeasureRafRef.current = requestAnimationFrame(flush);
+    };
+    const ro = new ResizeObserver(schedule);
+    ro.observe(el);
+    schedule();
+    return () => {
+      ro.disconnect();
+      if (mobileSecondaryMeasureRafRef.current != null) {
+        cancelAnimationFrame(mobileSecondaryMeasureRafRef.current);
+        mobileSecondaryMeasureRafRef.current = null;
+      }
+    };
+  }, [isMobile, hideCategoryNavStrip, hasPath, stripHeight, childrenOpenOnMobile, visibleSearch]);
+
   /** Matches `--atlas-main-scroll-top-gutter` in px — scroll past this once and the category strip stays hidden until the user returns to the top. */
   useLayoutEffect(() => {
     const el = mainScrollTopGutterRef.current;
@@ -586,17 +684,23 @@ function TopNavInner({
   }, [pinNavStripOnScroll]);
 
   useEffect(() => {
-    if (hideCategoryNavStrip) setNavStripHiddenByScroll(false);
-  }, [hideCategoryNavStrip]);
+    if (hideCategoryNavStrip && !isMobile) setNavStripHiddenByScroll(false);
+  }, [hideCategoryNavStrip, isMobile]);
 
   useEffect(() => {
-    const root = atlasScrollPortEl;
+    if (!isMobile || !navCategoryScrollCollapsed) return;
+    const input = searchInputRef.current;
+    if (input && document.activeElement === input) input.blur();
+  }, [isMobile, navCategoryScrollCollapsed]);
+
+  useEffect(() => {
+    const root = mobileDocumentScroll ? documentScrollRoot : atlasScrollPortEl;
     if (!root) return;
     const TOP_EPSILON = 8;
 
     const processScroll = () => {
       const st = root.scrollTop;
-      if (hideCategoryNavStrip || pinNavStripOnScroll) {
+      if (pinNavStripOnScroll) {
         setNavStripHiddenByScroll(false);
         return;
       }
@@ -629,7 +733,13 @@ function TopNavInner({
         scrollNavRafRef.current = null;
       }
     };
-  }, [atlasScrollPortEl, hideCategoryNavStrip, pinNavStripOnScroll, navHideScrollThresholdPx]);
+  }, [
+    atlasScrollPortEl,
+    documentScrollRoot,
+    mobileDocumentScroll,
+    navHideScrollThresholdPx,
+    pinNavStripOnScroll,
+  ]);
 
   const handleRootClick = useCallback((id: string) => {
     setHoveredL2Id(null);
@@ -667,211 +777,29 @@ function TopNavInner({
     onPreviewNavigate?.(null);
     onNavigate("home");
     setChildrenOpenOnMobile(false);
-    if (atlasScrollPortEl) atlasScrollPortEl.scrollTop = 0;
-  }, [atlasScrollPortEl, clearFilter, onNavigate, onPreviewNavigate, onSearchChange]);
+    if (mobileDocumentScroll && documentScrollRoot) documentScrollRoot.scrollTop = 0;
+    else if (atlasScrollPortEl) atlasScrollPortEl.scrollTop = 0;
+  }, [
+    atlasScrollPortEl,
+    clearFilter,
+    documentScrollRoot,
+    mobileDocumentScroll,
+    onNavigate,
+    onPreviewNavigate,
+    onSearchChange,
+  ]);
 
-  /* Scroll architecture:
-     1) `h-full min-h-atlas-vvh min-h-0` fills #root (`--atlas-vvh` from visualViewport + theme.css)
-        so the shell matches the visible webview when browser chrome overlaps content.
-     2) Main content scrolls in a full-bleed layer (`absolute inset-0`); a **fixed** top spacer
-        (`--atlas-main-scroll-top-gutter`) clears the typical chrome so the first grid row stays
-        readable. Nav height changes (collapse, L2/L3, detail mode) no longer resize the spacer —
-        extra chrome overlays the grid instead of shifting layout.
-     3) Wordmark + category strip + subcategory drawer sit in `pointer-events-none` stack; interactive
-        rows use `pointer-events-auto`. L1 and L2/L3 share one frosted flex column (single
-        `backdrop-filter`) so the drawer matches the category bar; horizontal clip stays on the portal
-        row only. Scroll-collapse animates category chrome height with a short fade/slide (respects reduced motion). */
-  return (
-    <div
-      data-atlas-viewport-shell="topnav"
-      className="relative h-full min-h-atlas-vvh min-h-0 w-full overflow-hidden"
-      style={{
-        backgroundColor: ATLAS_AMBIENT_BG,
-        transition: ATLAS_AMBIENT_TRANSITION,
-        height: "var(--atlas-vvh, 100svh)",
-        maxHeight: "var(--atlas-vvh, 100svh)",
-      }}
-    >
+  const atlasCategoryChromeBody = (
+    <>
       <div
-        ref={setAtlasScrollPortEl}
-        className="absolute inset-0 overflow-y-auto overflow-x-hidden"
-        data-testid="atlas-main-scroll"
-        style={{
-          touchAction: "pan-y",
-          transform: "translateZ(0)",
-          overflowAnchor: "none" as const,
-        }}
+        ref={navStripMeasureRef}
+        className="relative z-40 min-w-0 w-full shrink-0 border-b border-white/[0.1]"
       >
-        <AtlasScrollPortContext.Provider value={atlasScrollPortEl ?? undefined}>
-          <div
-            ref={mainScrollTopGutterRef}
-            className="shrink-0"
-            style={{ height: "var(--atlas-main-scroll-top-gutter)" }}
-            aria-hidden
-          />
-          {/*
-            Fill at least the viewport below the top spacer so in-flow content (e.g. site footer)
-            can sit after the grid while still anchoring to the bottom when the grid is short.
-          */}
-          <div
-            className="flex min-h-[min-content] flex-col"
-            style={{
-              minHeight:
-                "max(calc(100% - var(--atlas-main-scroll-top-gutter)), calc(var(--atlas-vvh, 100svh) - var(--atlas-main-scroll-top-gutter)))",
-              paddingTop: 4,
-              paddingBottom:
-                "calc(20px + max(env(safe-area-inset-bottom), 0px) + max(0px, 100lvh - 100svh))",
-            }}
-          >
-            {locationKey ? (
-              <div
-                key={locationKey}
-                className="atlas-page-fade flex min-h-[min-content] flex-1 flex-col"
-              >
-                {children}
-              </div>
-            ) : (
-              <div className="flex min-h-[min-content] flex-1 flex-col">{children}</div>
-            )}
-          </div>
-        </AtlasScrollPortContext.Provider>
-      </div>
-
-      <div className="pointer-events-none absolute left-0 right-0 top-0 z-[45] flex flex-col overflow-visible">
-      <div className="pointer-events-auto shrink-0 border-b border-white/[0.1]" style={atlasChromeGlassRowStyle(prefersReducedMotion)}>
-        <div
-          className={`flex px-4 sm:px-[3%] ${isMobile ? "flex-col items-stretch gap-2 py-2" : "min-h-14 items-center gap-3 justify-between"}`}
-        >
-          <div
-            className={`flex min-w-0 items-center gap-3 ${isMobile ? "atlas-topnav-wordmark-slot w-full" : "shrink-0"}`}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                window.location.assign("/");
-              }}
-              className={`atlas-wordmark-home flex min-w-0 cursor-pointer items-center gap-2.5 text-left ${isMobile ? "max-w-full" : ""}`}
-            >
-              <span
-                ref={nfaMarkTransformHostRef}
-                className="atlas-nfa-mark-target inline-block h-9 w-9 shrink-0"
-                style={nfaMarkHostStyle}
-              >
-                <NfaMark className="block h-9 w-9 text-[#e8e0d0]" />
-              </span>
-              <span
-                className={`min-w-0 whitespace-nowrap text-[#e8e0d0] ${isMobile ? "atlas-wordmark-fluid max-w-full" : ""}`}
-                style={
-                  isMobile
-                    ? { ...NAV_FONT_STYLE, fontWeight: ATLAS_GRID_TITLE_STYLE.fontWeight }
-                    : { ...NAV_FONT_STYLE, ...ATLAS_GRID_TITLE_STYLE }
-                }
-              >
-                Natural Fiber Atlas
-              </span>
-            </button>
-            {!isMobile && (
-              <span className="whitespace-nowrap text-[#c4bbb0]" style={{ ...NAV_FONT_STYLE, ...ATLAS_GRID_SUBHEAD_MUTED_STYLE }}>
-                {visibleProfileCount} Profiles
-              </span>
-            )}
-            {hideCategoryNavStrip && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (onBackToBrowse) {
-                    onBackToBrowse();
-                    return;
-                  }
-                  resetToAll();
-                }}
-                className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-white/75 hover:text-white transition-colors"
-                style={ATLAS_GRID_SUBHEAD_MUTED_STYLE}
-                aria-label={isMobile ? "Back" : "Back to browse"}
-              >
-                {isMobile ? "Back" : "Back to browse"}
-              </button>
-            )}
-          </div>
-          <div
-            className={
-              isMobile
-                ? "atlas-topnav-search-slot relative my-2.5 min-w-0 w-full"
-                : ATLAS_SEARCH_WRAPPER_CLASS
-            }
-          >
-            <Search
-              size={isMobile ? 11 : 13}
-              className={
-                isMobile
-                  ? "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/20"
-                  : ATLAS_SEARCH_ICON_CLASS
-              }
-            />
-            <input
-              type="text"
-              aria-label="Search fibers"
-              placeholder={isMobile ? `Search ${visibleProfileCount} profiles...` : "Search profiles..."}
-              value={visibleSearch}
-              onChange={(e) => {
-                const next = e.target.value;
-                setSearch(next);
-              }}
-              className={`${ATLAS_SEARCH_INPUT_CLASS}${isMobile ? " atlas-search-input-fluid py-1 pl-7 pr-7" : ""}`}
-              style={isMobile ? { ...NAV_FONT_STYLE } : ATLAS_GRID_SEARCH_STYLE}
-            />
-            {visibleSearch && (
-              <button
-                onClick={() => setSearch("")}
-                className={ATLAS_SEARCH_CLEAR_BUTTON_CLASS}
-                aria-label="Clear search"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div
-        className={`pointer-events-auto shrink-0 overflow-hidden${hideCategoryNavStrip ? " invisible pointer-events-none select-none" : ""}`}
-        style={categoryNavSlotStyle}
-        aria-hidden={
-          hideCategoryNavStrip || (navStripHiddenByScroll && !pinNavStripOnScroll)
-            ? true
-            : undefined
-        }
-        data-testid="atlas-nav-category-slot"
-        onMouseEnter={() => {
-          if (l1LeaveTimer.current) {
-            clearTimeout(l1LeaveTimer.current);
-            l1LeaveTimer.current = null;
-          }
-          setL1Hovered(true);
-        }}
-        onMouseLeave={() => {
-          leaveTimer.current = setTimeout(() => {
-            setHoveredL2Id(null);
-            setHoveredPortalId(null);
-            hoveredPortalIdRef.current = null;
-          }, 80);
-          l1LeaveTimer.current = setTimeout(() => setL1Hovered(false), 80);
-          onPreviewNavigate?.(null);
-        }}
-      >
-        <div
-          className={`flex w-full min-h-0 shrink-0 flex-col ${navStripSlotHeight != null ? "h-full" : ""}`}
-          style={categoryNavChromeColumnStyle}
-        >
-          <div
-            ref={navStripMeasureRef}
-            className="relative z-40 min-w-0 w-full shrink-0 border-b border-white/[0.1]"
-          >
-          {/*
-            Horizontal clipping only on the portal/breadcrumb row. The frosted panel is the parent
-            column so L2/L3 inherit the same blur as L1 without a second `backdrop-filter` layer.
-          */}
-          <div className="min-w-0 w-full overflow-x-hidden">
+        {/*
+          Horizontal clipping only on the portal/breadcrumb row. The frosted panel is the parent
+          column so L2/L3 inherit the same blur as L1 without a second `backdrop-filter` layer.
+        */}
+        <div className="min-w-0 w-full overflow-x-hidden">
           <div
             className="flex items-center px-4 sm:px-[3%]"
             style={{
@@ -884,7 +812,7 @@ function TopNavInner({
             }}
           >
             {!hasPath &&
-              atlasNavigation.map((node) => (
+              atlasNavigation.map((node, index) => (
                 <PortalThumb
                   key={node.id}
                   nodeId={node.id}
@@ -892,6 +820,7 @@ function TopNavInner({
                   isActiveSegment={false}
                   isHovered={hoveredPortalId === node.id}
                   isMobile={isMobile}
+                  priority={isMobile && index < MOBILE_NAV_PRIORITY_COUNT}
                   onClick={() => handleRootClick(node.id)}
                   onMouseEnter={!isMobile ? () => {
                     setHoveredL2Id(null);
@@ -914,6 +843,7 @@ function TopNavInner({
                         nodeId={id}
                         isActive={isLast}
                         isMobile={isMobile}
+                        priority={isMobile && isLast}
                         onClick={() => handleNodeClick(id)}
                         onMouseEnter={!isMobile ? () => onPreviewNavigate?.(id) : undefined}
                       />
@@ -935,62 +865,378 @@ function TopNavInner({
               </button>
             )}
           </div>
+        </div>
+      </div>
+
+      <div
+        id="atlas-children-strip"
+        className={`relative z-10 flex min-h-0 w-full shrink-0 flex-col overflow-hidden ${stripHeight > 0 ? "border-b border-white/[0.1]" : ""}`}
+        style={childrenStripDrawerStyle}
+      >
+        {level2Nodes.length > 0 && (
+          <ChildrenStrip
+            nodes={level2Nodes}
+            activeId={activeLevel2Id}
+            isMobile={isMobile}
+            prefersReducedMotion={prefersReducedMotion}
+            omitTopBorder
+            onHover={(id) => {
+              const nodePath = findNodePath(atlasNavigation, id);
+              const node = findNode(atlasNavigation, id);
+              if (nodePath && node?.children?.length) {
+                setHoveredL2Id(id);
+              } else {
+                setHoveredL2Id(null);
+              }
+              onPreviewNavigate?.(id);
+            }}
+            onHoverLeave={() => {
+              const root = hoveredPortalIdRef.current;
+              if (root && selectedPath.length === 0) onPreviewNavigate?.(root);
+              else if (selectedPath.length > 0) {
+                const anchor = hoveredL2Id ?? selectedPath[1] ?? selectedPath[selectedPath.length - 1] ?? null;
+                onPreviewNavigate?.(anchor);
+              }
+              else onPreviewNavigate?.(null);
+            }}
+            onSelect={(id) => handleNodeClick(id)}
+          />
+        )}
+        {level3Nodes.length > 0 && (
+          <ChildrenStrip
+            nodes={level3Nodes}
+            activeId={activeLevel3Id}
+            isMobile={isMobile}
+            prefersReducedMotion={prefersReducedMotion}
+            onHover={(id) => onPreviewNavigate?.(id)}
+            onHoverLeave={() => {
+              const anchor = hoveredL2Id ?? selectedPath[1] ?? null;
+              if (anchor) onPreviewNavigate?.(anchor);
+              else onPreviewNavigate?.(null);
+            }}
+            onSelect={(id) => handleNodeClick(id)}
+          />
+        )}
+      </div>
+    </>
+  );
+
+  /* Scroll architecture:
+     1) Desktop: `h-full min-h-atlas-vvh` + nested `absolute inset-0 overflow-y-auto` scrollport.
+     2) Mobile: document scroll — same top spacer + in-flow content; shell `min-height` set in px from
+        visualViewport in `installAtlasVisualViewportHeightSync` (#3 + #5). Grid IO uses viewport root.
+     3) Top chrome sits in a `pointer-events-none` stack; interactive rows use `pointer-events-auto`.
+        Desktop: wordmark+search bar, then L1 + L2/L3 in one frosted column (scroll-collapse on L1+drawer).
+        Mobile: fixed wordmark row; search + L1 + drawer in a measured column whose height animates to 0
+        on scroll-collapse (overlay; fixed `--atlas-main-scroll-top-gutter`). */
+  return (
+    <div
+      data-atlas-viewport-shell="topnav"
+      className={
+        mobileDocumentScroll
+          ? "relative min-h-atlas-vvh min-h-0 w-full overflow-x-hidden"
+          : "relative h-full min-h-atlas-vvh min-h-0 w-full overflow-hidden"
+      }
+      style={{
+        backgroundColor: ATLAS_AMBIENT_BG,
+        transition: ATLAS_AMBIENT_TRANSITION,
+      }}
+    >
+      <div
+        ref={setAtlasScrollPortEl}
+        className={
+          mobileDocumentScroll
+            ? "relative w-full overflow-x-hidden"
+            : "absolute inset-0 overflow-y-auto overflow-x-hidden"
+        }
+        data-testid="atlas-main-scroll"
+        style={
+          mobileDocumentScroll
+            ? undefined
+            : {
+                touchAction: "pan-y",
+                transform: "translateZ(0)",
+                overflowAnchor: "none" as const,
+              }
+        }
+      >
+        <AtlasScrollPortContext.Provider value={mobileDocumentScroll ? undefined : (atlasScrollPortEl ?? undefined)}>
+          <div
+            ref={mainScrollTopGutterRef}
+            className="shrink-0"
+            style={{ height: "var(--atlas-main-scroll-top-gutter)" }}
+            aria-hidden
+          />
+          {/*
+            Fill at least the viewport below the top spacer so in-flow content (e.g. site footer)
+            can sit after the grid while still anchoring to the bottom when the grid is short.
+          */}
+          <div
+            className="flex min-h-[min-content] flex-col"
+            style={{
+              minHeight: mobileDocumentScroll
+                ? "calc(var(--atlas-effective-vvh, var(--atlas-vvh, 100dvh)) - var(--atlas-main-scroll-top-gutter))"
+                : "max(calc(100% - var(--atlas-main-scroll-top-gutter)), calc(var(--atlas-effective-vvh, var(--atlas-vvh, 100dvh)) - var(--atlas-main-scroll-top-gutter)))",
+              paddingTop: 4,
+              paddingBottom:
+                "calc(20px + max(env(safe-area-inset-bottom), 0px) + var(--atlas-vv-bottom-occlusion, 0px) + var(--atlas-vv-bottom-fallback-reserve, 0px))",
+            }}
+          >
+            {locationKey ? (
+              <div
+                key={locationKey}
+                className="atlas-page-fade flex min-h-[min-content] flex-1 flex-col"
+              >
+                {children}
+              </div>
+            ) : (
+              <div className="flex min-h-[min-content] flex-1 flex-col">{children}</div>
+            )}
           </div>
+        </AtlasScrollPortContext.Provider>
+      </div>
+
+      {isMobile ? (
+        <>
+          {/* Mobile: Fixed wordmark row only */}
+          <div className="pointer-events-none fixed left-0 right-0 top-0 z-[45] overflow-visible">
+            <div className="pointer-events-auto shrink-0 border-b border-white/[0.1]" style={atlasChromeGlassRowStyle(prefersReducedMotion)}>
+              <div className="flex items-center px-4 py-2">
+                <div className="flex min-w-0 items-center gap-3 atlas-topnav-wordmark-slot w-full">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.assign("/");
+                    }}
+                    className="atlas-wordmark-home flex min-w-0 cursor-pointer items-center gap-2.5 text-left max-w-full"
+                  >
+                    <span
+                      ref={nfaMarkTransformHostRef}
+                      className="atlas-nfa-mark-target inline-block h-9 w-9 shrink-0"
+                      style={nfaMarkHostStyle}
+                    >
+                      <NfaMark className="block h-9 w-9 text-[#e8e0d0]" />
+                    </span>
+                    <span
+                      className="min-w-0 whitespace-nowrap text-[#e8e0d0] atlas-wordmark-fluid max-w-full"
+                      style={{ ...NAV_FONT_STYLE, fontWeight: ATLAS_GRID_TITLE_STYLE.fontWeight }}
+                    >
+                      Natural Fiber Atlas
+                    </span>
+                  </button>
+                  {hideCategoryNavStrip && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onBackToBrowse) {
+                          onBackToBrowse();
+                          return;
+                        }
+                        resetToAll();
+                      }}
+                      className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-white/75 hover:text-white transition-colors"
+                      style={ATLAS_GRID_SUBHEAD_MUTED_STYLE}
+                      aria-label="Back"
+                    >
+                      Back
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
 
+          {/* Mobile: Absolute secondary chrome (search + category) - scrolls away */}
           <div
-            id="atlas-children-strip"
-            className={`relative z-10 flex min-h-0 w-full shrink-0 flex-col overflow-hidden ${stripHeight > 0 ? "border-b border-white/[0.1]" : ""}`}
-            style={childrenStripDrawerStyle}
+            className={`pointer-events-auto absolute left-0 right-0 z-[44] overflow-hidden${!navCategoryScrollCollapsed ? " border-b border-white/[0.1]" : ""}`}
+            style={{ ...mobileSecondaryChromeStyle, top: '3.25rem' }}
+            aria-hidden={navCategoryScrollCollapsed ? true : undefined}
+            data-testid="atlas-mobile-secondary-chrome"
           >
-            {level2Nodes.length > 0 && (
-              <ChildrenStrip
-                nodes={level2Nodes}
-                activeId={activeLevel2Id}
-                isMobile={isMobile}
-                prefersReducedMotion={prefersReducedMotion}
-                omitTopBorder
-                onHover={(id) => {
-                  const nodePath = findNodePath(atlasNavigation, id);
-                  const node = findNode(atlasNavigation, id);
-                  if (nodePath && node?.children?.length) {
-                    setHoveredL2Id(id);
-                  } else {
+          <div
+            ref={mobileSecondaryMeasureRef}
+            className="flex w-full min-h-0 shrink-0 flex-col"
+            style={atlasChromeGlassRowStyle(prefersReducedMotion, { omitTopInset: true })}
+          >
+            <div
+              className={`px-4 sm:px-[3%] ${!hideCategoryNavStrip ? "border-b border-white/[0.1]" : ""}`}
+            >
+              <div className="atlas-topnav-search-slot relative my-2.5 min-w-0 w-full">
+                <Search
+                  size={11}
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-white/20"
+                />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  aria-label="Search fibers"
+                  tabIndex={navCategoryScrollCollapsed ? -1 : undefined}
+                  placeholder={`Search ${visibleProfileCount} profiles...`}
+                  value={visibleSearch}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSearch(next);
+                  }}
+                  className={`${ATLAS_SEARCH_INPUT_CLASS} atlas-search-input-fluid py-1 pl-7 pr-7`}
+                  style={{ ...NAV_FONT_STYLE }}
+                />
+                {visibleSearch && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className={ATLAS_SEARCH_CLEAR_BUTTON_CLASS}
+                    aria-label="Clear search"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            </div>
+            {!hideCategoryNavStrip && (
+              <div
+                className="pointer-events-auto shrink-0 overflow-hidden"
+                style={categoryNavSlotStyle}
+                data-testid="atlas-nav-category-slot"
+                onMouseEnter={() => {
+                  if (l1LeaveTimer.current) {
+                    clearTimeout(l1LeaveTimer.current);
+                    l1LeaveTimer.current = null;
+                  }
+                  setL1Hovered(true);
+                }}
+                onMouseLeave={() => {
+                  leaveTimer.current = setTimeout(() => {
                     setHoveredL2Id(null);
-                  }
-                  onPreviewNavigate?.(id);
+                    setHoveredPortalId(null);
+                    hoveredPortalIdRef.current = null;
+                  }, 80);
+                  l1LeaveTimer.current = setTimeout(() => setL1Hovered(false), 80);
+                  onPreviewNavigate?.(null);
                 }}
-                onHoverLeave={() => {
-                  const root = hoveredPortalIdRef.current;
-                  if (root && selectedPath.length === 0) onPreviewNavigate?.(root);
-                  else if (selectedPath.length > 0) {
-                    const anchor = hoveredL2Id ?? selectedPath[1] ?? selectedPath[selectedPath.length - 1] ?? null;
-                    onPreviewNavigate?.(anchor);
-                  }
-                  else onPreviewNavigate?.(null);
-                }}
-                onSelect={(id) => handleNodeClick(id)}
-              />
-            )}
-            {level3Nodes.length > 0 && (
-              <ChildrenStrip
-                nodes={level3Nodes}
-                activeId={activeLevel3Id}
-                isMobile={isMobile}
-                prefersReducedMotion={prefersReducedMotion}
-                onHover={(id) => onPreviewNavigate?.(id)}
-                onHoverLeave={() => {
-                  const anchor = hoveredL2Id ?? selectedPath[1] ?? null;
-                  if (anchor) onPreviewNavigate?.(anchor);
-                  else onPreviewNavigate?.(null);
-                }}
-                onSelect={(id) => handleNodeClick(id)}
-              />
+              >
+                <div
+                  className="flex w-full min-h-0 shrink-0 flex-col"
+                  style={categoryNavChromeColumnStyle}
+                >
+                  {atlasCategoryChromeBody}
+                </div>
+              </div>
             )}
           </div>
         </div>
-      </div>
-      </div>
+      </>
+      ) : (
+        <>
+          {/* Desktop: Wordmark + search bar */}
+          <div className="pointer-events-none absolute left-0 right-0 top-0 z-[45] flex flex-col overflow-visible">
+            <div className="pointer-events-auto shrink-0 border-b border-white/[0.1]" style={atlasChromeGlassRowStyle(prefersReducedMotion)}>
+              <div className="flex px-4 sm:px-[3%] min-h-14 items-center gap-3 justify-between">
+                <div className="flex min-w-0 items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.location.assign("/");
+                    }}
+                    className="atlas-wordmark-home flex min-w-0 cursor-pointer items-center gap-2.5 text-left"
+                  >
+                    <span
+                      ref={nfaMarkTransformHostRef}
+                      className="atlas-nfa-mark-target inline-block h-9 w-9 shrink-0"
+                      style={nfaMarkHostStyle}
+                    >
+                      <NfaMark className="block h-9 w-9 text-[#e8e0d0]" />
+                    </span>
+                    <span
+                      className="min-w-0 whitespace-nowrap text-[#e8e0d0]"
+                      style={{ ...NAV_FONT_STYLE, ...ATLAS_GRID_TITLE_STYLE }}
+                    >
+                      Natural Fiber Atlas
+                    </span>
+                  </button>
+                  <span className="whitespace-nowrap text-[#c4bbb0]" style={{ ...NAV_FONT_STYLE, ...ATLAS_GRID_SUBHEAD_MUTED_STYLE }}>
+                    {visibleProfileCount} Profiles
+                  </span>
+                  {hideCategoryNavStrip && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (onBackToBrowse) {
+                          onBackToBrowse();
+                          return;
+                        }
+                        resetToAll();
+                      }}
+                      className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-white/75 hover:text-white transition-colors"
+                      style={ATLAS_GRID_SUBHEAD_MUTED_STYLE}
+                      aria-label="Back to browse"
+                    >
+                      Back to browse
+                    </button>
+                  )}
+                </div>
+                <div className={ATLAS_SEARCH_WRAPPER_CLASS}>
+                  <Search size={13} className={ATLAS_SEARCH_ICON_CLASS} />
+                  <input
+                    type="text"
+                    aria-label="Search fibers"
+                    placeholder="Search profiles..."
+                    value={visibleSearch}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setSearch(next);
+                    }}
+                    className={ATLAS_SEARCH_INPUT_CLASS}
+                    style={ATLAS_GRID_SEARCH_STYLE}
+                  />
+                  {visibleSearch && (
+                    <button
+                      onClick={() => setSearch("")}
+                      className={ATLAS_SEARCH_CLEAR_BUTTON_CLASS}
+                      aria-label="Clear search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop: Category slot */}
+          <div
+            className={`pointer-events-auto absolute left-0 right-0 z-[44] overflow-hidden${hideCategoryNavStrip ? " invisible pointer-events-none select-none" : ""}`}
+            style={{ ...categoryNavSlotStyle, top: '3.5rem' }}
+            aria-hidden={
+              hideCategoryNavStrip || (navStripHiddenByScroll && !pinNavStripOnScroll)
+                ? true
+                : undefined
+            }
+            data-testid="atlas-nav-category-slot"
+            onMouseEnter={() => {
+              if (l1LeaveTimer.current) {
+                clearTimeout(l1LeaveTimer.current);
+                l1LeaveTimer.current = null;
+              }
+              setL1Hovered(true);
+            }}
+            onMouseLeave={() => {
+              leaveTimer.current = setTimeout(() => {
+                setHoveredL2Id(null);
+                setHoveredPortalId(null);
+                hoveredPortalIdRef.current = null;
+              }, 80);
+              l1LeaveTimer.current = setTimeout(() => setL1Hovered(false), 80);
+              onPreviewNavigate?.(null);
+            }}
+          >
+            <div
+              className={`flex w-full min-h-0 shrink-0 flex-col ${navStripSlotHeight != null ? "h-full" : ""}`}
+              style={categoryNavChromeColumnStyle}
+            >
+              {atlasCategoryChromeBody}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

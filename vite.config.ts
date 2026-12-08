@@ -201,13 +201,22 @@ export default defineConfig(({ mode }) => {
     rollupOptions: {
       output: {
         manualChunks(id) {
+          /* Detail/lightbox/screen ship in the same Rollup chunk as GridView (home route) so mobile
+           * never hits a separate dynamic import that can 404 + return index.html → MIME errors. */
+
+          /* Keep detail UI components in the same chunk as the home route to prevent
+           * "Importing a module script failed" errors when opening detail cards on mobile.
+           * This ensures detail-plates, screen-plate, and GridView ship together atomically. */
           if (
+            id.includes('/src/app/components/detail-plates') ||
+            id.includes('/src/app/components/screen-plate') ||
             id.includes('/src/app/components/detail-card') ||
             id.includes('/src/app/components/lightbox') ||
-            id.includes('/src/app/components/screen-plate') ||
+            id.includes('/src/app/components/glass-card') ||
+            id.includes('/src/app/components/grid-view') ||
             id.includes('/src/app/components/mobile-detail-view')
           ) {
-            return 'atlas-overlays';
+            return 'atlas-detail-ui';
           }
 
           if (
@@ -241,7 +250,8 @@ export default defineConfig(({ mode }) => {
             return 'form-dnd';
           }
 
-          if (modulePath.startsWith('motion/')) return 'atlas-overlays';
+          /* Keep motion in vendor-misc so grid/detail animations do not depend on a separate
+           * chunk that can 404 → HTML → "text/html is not a valid JavaScript MIME type". */
           return 'vendor-misc';
         },
       },

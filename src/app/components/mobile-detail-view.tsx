@@ -62,9 +62,9 @@ const CASCADE_DURATION = 0.55;  // individual plate reveal duration
 const CASCADE_EASE = [0.25, 1, 0.5, 1] as unknown as import("framer-motion").Easing;
 const CASCADE_DISTANCE = 28;    // px vertical travel
 
-/** Scroll padding after last section: safe area + approximate dynamic browser chrome (lvh−svh). */
+/** Scroll padding after last section: safe area + live visual-viewport bottom occlusion. */
 const MOBILE_DETAIL_END_SCROLL_GUTTER =
-  "calc(max(3rem, env(safe-area-inset-bottom, 0px)) + max(0px, 100lvh - 100svh))";
+  "calc(max(3rem, env(safe-area-inset-bottom, 0px)) + var(--atlas-vv-bottom-occlusion, 0px) + var(--atlas-vv-bottom-fallback-reserve, 0px))";
 
 /* ═══════════════════════════════════════════════════════════════════
    useCascadeReveal — Wave-aware stagger for IntersectionObserver.
@@ -92,6 +92,7 @@ function useCascadeReveal(
     count: 0,
   });
   const revealedRef = useRef<Set<number>>(new Set());
+  const mountedRef = useRef(true);
 
   /* Register an element for observation */
   const setRef = useCallback(
@@ -103,6 +104,7 @@ function useCascadeReveal(
   );
 
   useEffect(() => {
+    mountedRef.current = true;
     const root = scrollRoot.current;
     if (!root) return;
 
@@ -134,7 +136,7 @@ function useCascadeReveal(
           newReveals.push({ index: idx, wavePos });
         }
 
-        if (newReveals.length > 0) {
+        if (newReveals.length > 0 && mountedRef.current) {
           setEntries((prev) => {
             const next = [...prev];
             for (const { index, wavePos } of newReveals) {
@@ -156,7 +158,10 @@ function useCascadeReveal(
 
     elemsRef.current.forEach((el) => observer.observe(el));
 
-    return () => observer.disconnect();
+    return () => {
+      mountedRef.current = false;
+      observer.disconnect();
+    };
   }, [count, scrollRoot]);
 
   return { entries, setRef };
@@ -209,13 +214,27 @@ export function MobileDetailView({
   );
 
   /* ── Swipe-right-to-dismiss ── */
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { handlers: swipeHandlers, dragOffset } = useSwipe({
     threshold: DISMISS_THRESHOLD,
     onSwipeRight: () => {
       setIsDismissing(true);
-      setTimeout(onClose, 300);
+      dismissTimerRef.current = setTimeout(() => {
+        dismissTimerRef.current = null;
+        onClose();
+      }, 300);
     },
   });
+
+  /* Cleanup dismiss timer on unmount */
+  useEffect(() => {
+    return () => {
+      if (dismissTimerRef.current) {
+        clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+      }
+    };
+  }, []);
 
   /* ── Scroll tracking for active plate indicator ── */
   useEffect(() => {

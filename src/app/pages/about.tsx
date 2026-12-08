@@ -134,8 +134,11 @@ export function AboutPage() {
       />
 
       {/* Header */}
-      <header className="sticky top-0 z-50 backdrop-blur-2xl border-b border-white/[0.06] bg-[#111111]/80">
-        <div className="mx-auto max-w-3xl px-6 py-4 flex items-center gap-4">
+      <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#111111]/80 backdrop-blur-2xl">
+        <div
+          className="mx-auto flex max-w-3xl items-center gap-4 px-6 pb-4"
+          style={{ paddingTop: "calc(1rem + env(safe-area-inset-top, 0px))" }}
+        >
           <Link
             to="/"
             className={`flex items-center gap-1.5 px-3 py-1 ${ATLAS_PILL_BASE_CLASS} ${ATLAS_PILL_IDLE_CLASS}`}
@@ -251,7 +254,12 @@ export function AboutPage() {
         </section>
 
         {/* Footer */}
-        <footer className="border-t border-white/[0.06] pt-8 pb-16 flex items-center justify-between">
+        <footer
+          className="flex items-center justify-between border-t border-white/[0.06] pt-8"
+          style={{
+            paddingBottom: "max(4rem, calc(env(safe-area-inset-bottom, 0px) + 2.5rem))",
+          }}
+        >
           <span className="text-white/15" style={{ fontSize: "10px", letterSpacing: "0.12em" }}>
             NATURAL FIBER ATLAS
           </span>

@@ -1,7 +1,7 @@
 /* @refresh reset */
 import { useAtlasData } from "../context/atlas-data-context";
 import { useAtlasScrollPort } from "../context/atlas-scroll-port-context";
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense, useDeferredValue } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useDeferredValue } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   getGalleryImages,
@@ -48,7 +48,9 @@ import {
 import { getDetailSlotClassSuffix, computeDetailGridRenderPlan } from "../utils/detail-slot-classes";
 import { isCloudinaryUploadDeliveryUrl } from "../utils/admin/imageUrl";
 import { getAvailablePlates } from "./plate-availability";
-import type { ScreenPlateEntry } from "./screen-plate";
+import { DetailCard } from "./detail-card";
+import { Lightbox } from "./lightbox";
+import { ScreenPlate, type ScreenPlateEntry } from "./screen-plate";
 import { Search, X } from "lucide-react";
 import { useImagePipeline } from "../context/image-pipeline";
 import { AtlasSiteFooter } from "./atlas-site-footer";
@@ -74,27 +76,6 @@ import {
   ATLAS_SEARCH_CLEAR_BUTTON_CLASS,
   ATLAS_SEARCH_INPUT_CLASS,
 } from "./atlas-shared";
-
-const LazyLightbox = lazy(async () => {
-  const mod = await import("./lightbox");
-  return { default: mod.Lightbox };
-});
-
-const LazyDetailCard = lazy(async () => {
-  const mod = await import("./detail-card");
-  return { default: mod.DetailCard };
-});
-
-const LazyScreenPlate = lazy(async () => {
-  const mod = await import("./screen-plate");
-  return { default: mod.ScreenPlate };
-});
-
-function preloadOverlayModules(): void {
-  void import("./detail-card");
-  void import("./lightbox");
-  void import("./screen-plate");
-}
 
 const categories = [
   { key: "all", label: "All" },
@@ -234,13 +215,17 @@ export function GridView({
     return `${FIBER_PATH_PREFIX}${encodeURIComponent(id)}${qs}`;
   }, []);
 
-  /** Relative to the atlas layout route (pathless parent) so RR7 resolves `/fiber/:id` correctly */
+  /**
+   * Must use an absolute `/fiber/:id` pathname: a relative `fiber/...` segment is resolved against the
+   * current URL path, so from `/fiber/hemp` it becomes `/fiber/hemp/fiber/other` (invalid route + broken
+   * lazy chunks / MIME errors on some clients).
+   */
   const navigateToFiberRoute = useCallback(
     (id: string, replace: boolean) => {
       const search = activeCategory !== "all" ? `?cat=${encodeURIComponent(activeCategory)}` : "";
       navigate(
         {
-          pathname: `fiber/${encodeURIComponent(id)}`,
+          pathname: `${FIBER_PATH_PREFIX}${encodeURIComponent(id)}`,
           ...(search ? { search } : {}),
         },
         { replace },
@@ -329,13 +314,6 @@ export function GridView({
     [detailInhalePhase],
   );
 
-  /* Preload detail/lightbox/screen chunks on mount — if we only start after
-     selection, the first open paints Suspense fallbacks until the chunk loads
-     (visible flicker when inhale opacity goes to 1). */
-  useEffect(() => {
-    preloadOverlayModules();
-  }, []);
-
   const { cols, gridGap } = useColumnCount();
   const isMobile = cols <= 2;
   const columnGap = isMobile ? "0.875rem" : gridGap;
@@ -355,15 +333,21 @@ export function GridView({
   const atlasScrollPort = useAtlasScrollPort();
   const { visibleIds, observeCell, virtualIoGeneration } = useVirtualGrid(isDetailMode, atlasScrollPort);
 
-  /* Lightbox is `fixed` but TopNav’s scrollport uses `transform: translateZ(0)`, so the overlay is tied to
-   * that scroller; wheel/touch still scrolls it unless we lock overflow while the gallery is open. */
+  /* Lock scroll while the lightbox is open: nested scrollport on desktop, `body` on mobile document scroll. */
   useEffect(() => {
-    if (!lightboxFiberId || !atlasScrollPort) return;
-    const el = atlasScrollPort;
-    const prevOverflow = el.style.overflow;
-    el.style.overflow = "hidden";
+    if (!lightboxFiberId) return;
+    if (atlasScrollPort) {
+      const el = atlasScrollPort;
+      const prevOverflow = el.style.overflow;
+      el.style.overflow = "hidden";
+      return () => {
+        el.style.overflow = prevOverflow;
+      };
+    }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      el.style.overflow = prevOverflow;
+      document.body.style.overflow = prev;
     };
   }, [lightboxFiberId, atlasScrollPort]);
 
@@ -484,8 +468,6 @@ export function GridView({
     const startWarmup = () => {
       if (warmupDone.current) return;
       warmupDone.current = true;
-      // Preload lazy overlay chunks ahead of first detail open.
-      preloadOverlayModules();
       prefetchFiberDetails();
       warmUpImageAnalysis(fiberIndex.map((f) => f.image), pipeline);
     };
@@ -508,7 +490,7 @@ export function GridView({
     };
   }, [filtered, cols, fiberIndex, isMobile, pipeline]);
 
-  /* ── Lazy detail loading (#5) ── */
+  /* ── Full profile for open detail row (#5) ── */
   const selectedFiberDetail = useFiberDetail(selectedId);
 
   /* ── Refs for crossfade & magnetic tilt ── */
@@ -1473,8 +1455,7 @@ export function GridView({
                           }}
                           transition={{ duration: DETAIL_FADE, delay: detailShellDelay, ease: EXHALE_EASE }}
                         >
-                          <Suspense fallback={<div className="h-full w-full rounded-xl border border-white/[0.08] bg-[#0a0a0a]" aria-hidden />}>
-                            <LazyDetailCard
+                          <DetailCard
                               fiber={selectedFiberDetail!}
                               plateType={plateType!}
                               contentDelay={detailDelay}
@@ -1494,6 +1475,9 @@ export function GridView({
                                     sourceRect: el.getBoundingClientRect(),
                                     cellIndex: index,
                                     quoteChunkSlot: quoteChunkSlotByCell.get(index),
+                                    ...(pt === "youtubeEmbed"
+                                      ? { youtubeEmbedSlot: youtubeEmbedSlotByCell.get(index) }
+                                      : {}),
                                   });
                                 }
                               }}
@@ -1503,7 +1487,6 @@ export function GridView({
                               youtubeEmbedSlot={youtubeEmbedSlotByCell.get(index) ?? 0}
                               quoteChunkSlot={quoteChunkSlotByCell.get(index) ?? 0}
                             />
-                          </Suspense>
                         </motion.div>
                       </AnimatePresence>
                     )
@@ -1555,8 +1538,7 @@ export function GridView({
                             }}
                             transition={{ duration: DETAIL_FADE, delay: detailShellDelay, ease: EXHALE_EASE }}
                           >
-                            <Suspense fallback={<div className="h-full w-full rounded-xl border border-white/[0.08] bg-[#0a0a0a]" aria-hidden />}>
-                              <LazyDetailCard
+                            <DetailCard
                                 fiber={selectedFiberDetail!}
                                 plateType={plateType!}
                                 contentDelay={detailDelay}
@@ -1576,6 +1558,9 @@ export function GridView({
                                       sourceRect: el.getBoundingClientRect(),
                                       cellIndex: index,
                                       quoteChunkSlot: quoteChunkSlotByCell.get(index),
+                                      ...(pt === "youtubeEmbed"
+                                        ? { youtubeEmbedSlot: youtubeEmbedSlotByCell.get(index) }
+                                        : {}),
                                     });
                                   }
                                 }}
@@ -1585,7 +1570,6 @@ export function GridView({
                                 youtubeEmbedSlot={youtubeEmbedSlotByCell.get(index) ?? 0}
                                 quoteChunkSlot={quoteChunkSlotByCell.get(index) ?? 0}
                               />
-                            </Suspense>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1646,8 +1630,7 @@ export function GridView({
           );
           if (!lbFiber || gallery.length === 0) return null;
           return (
-            <Suspense fallback={<div className="fixed inset-0 z-[95] grid place-items-center bg-black/70 text-white/60 tracking-[0.14em] uppercase" style={ATLAS_GRID_LOADING_STYLE}>Loading gallery</div>}>
-              <LazyLightbox
+            <Lightbox
                 key="lightbox"
                 images={gallery}
                 fiberName={lbFiber.name}
@@ -1655,7 +1638,6 @@ export function GridView({
                 initialIndex={lightboxInitialIndex}
                 sourceRect={lightboxSourceRect}
               />
-            </Suspense>
           );
         })()}
       </AnimatePresence>
@@ -1664,38 +1646,41 @@ export function GridView({
       <AnimatePresence>
         {screenPlateInfo && selectedFiberDetail && (() => {
           const fromMobileDetail = screenPlateInfo.fromMobileDetail === true;
-          const plates = fromMobileDetail && mobileScreenPlateEntries
+          const useMobileScreenPlateLayout =
+            (fromMobileDetail || isMobile)
+            && mobileScreenPlateEntries !== null
+            && mobileScreenPlateEntries.length > 0;
+          const plates = useMobileScreenPlateLayout
             ? mobileScreenPlateEntries
             : screenPlateEntries;
-          const plateGetCellRect = fromMobileDetail && screenPlateInfo
+          const plateGetCellRect = useMobileScreenPlateLayout && screenPlateInfo
             ? (_cellIndex: number) => screenPlateInfo.sourceRect
             : getCellRect;
-          return plates.length > 0 ? (
-          <Suspense fallback={<div className="fixed inset-0 z-[89] grid place-items-center bg-black/70 text-white/60 tracking-[0.14em] uppercase" style={ATLAS_GRID_LOADING_STYLE}>Loading detail view</div>}>
-            {(() => {
-              const screenFiber = dataSource.getFiberById(selectedFiberDetail.id);
-              const screenGallery = mergeFiberGalleryWithFallback(
-                selectedFiberDetail.id,
-                screenFiber ?? selectedFiberDetail,
-              );
-              return (
-            <LazyScreenPlate
+          if (plates.length === 0) return null;
+          const screenFiber = dataSource.getFiberById(selectedFiberDetail.id);
+          const screenGallery = mergeFiberGalleryWithFallback(
+            selectedFiberDetail.id,
+            screenFiber ?? selectedFiberDetail,
+          );
+          return (
+            <ScreenPlate
               key="screen-plate"
               fiber={selectedFiberDetail}
               initialPlateType={screenPlateInfo.plateType}
-              initialCellIndex={screenPlateInfo.cellIndex}
+              initialCellIndex={useMobileScreenPlateLayout ? undefined : screenPlateInfo.cellIndex}
               initialQuoteChunkSlot={screenPlateInfo.quoteChunkSlot}
+              initialYoutubeEmbedSlot={screenPlateInfo.youtubeEmbedSlot}
               plates={plates}
               sourceRect={screenPlateInfo.sourceRect}
               getCellRect={plateGetCellRect}
               galleryImages={screenGallery}
               gallerySlotImages={
-                fromMobileDetail && mobileContactGalleryMaps
+                useMobileScreenPlateLayout && mobileContactGalleryMaps
                   ? mobileContactGalleryMaps.images
                   : gallerySlotImages
               }
               gallerySlotStartIndex={
-                fromMobileDetail && mobileContactGalleryMaps
+                useMobileScreenPlateLayout && mobileContactGalleryMaps
                   ? mobileContactGalleryMaps.starts
                   : gallerySlotStartIndex
               }
@@ -1708,10 +1693,7 @@ export function GridView({
                 handleSelectFiber(id);
               }}
             />
-              );
-            })()}
-          </Suspense>
-          ) : null;
+          );
         })()}
       </AnimatePresence>
     </div>
