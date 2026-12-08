@@ -10,20 +10,33 @@ export type SeoStaticBundle = { robots: string; sitemap: string }
 /**
  * Shared robots.txt + sitemap.xml body for dev middleware and production `closeBundle`.
  */
+/** Canonical public origin; keep in sync with PRODUCTION_SITE_ORIGIN in src/app/config/site.ts. */
+export const PRODUCTION_SITE_ORIGIN = 'https://naturalfiberatlas.com'
+
+export interface SeoStaticOptions {
+  /** Production build: fall back to the public origin instead of localhost when VITE_SITE_URL is unset. */
+  isBuild?: boolean
+  /** Exact profile ids to list. When omitted, falls back to every id in fiber-order.json (dev only). */
+  fiberIds?: string[]
+}
+
 export function generateSeoStaticFiles(
   env: Record<string, string>,
   cwd: string = process.cwd(),
+  options: SeoStaticOptions = {},
 ): SeoStaticBundle {
   const trimmed = (env.VITE_SITE_URL ?? '').trim().replace(/\/$/, '')
-  const base = trimmed || 'http://localhost:3000'
-  const fiberOrderPath = path.resolve(cwd, 'src/app/data/fiber-order.json')
-  let fiberIds: string[] = []
-  try {
-    const raw = fs.readFileSync(fiberOrderPath, 'utf8')
-    const parsed = JSON.parse(raw) as { global?: string[] }
-    fiberIds = Array.isArray(parsed.global) ? parsed.global : []
-  } catch {
-    /* optional */
+  const base = trimmed || (options.isBuild ? PRODUCTION_SITE_ORIGIN : 'http://localhost:3000')
+  let fiberIds: string[] = options.fiberIds ?? []
+  if (!options.fiberIds) {
+    const fiberOrderPath = path.resolve(cwd, 'src/app/data/fiber-order.json')
+    try {
+      const raw = fs.readFileSync(fiberOrderPath, 'utf8')
+      const parsed = JSON.parse(raw) as { global?: string[] }
+      fiberIds = Array.isArray(parsed.global) ? parsed.global : []
+    } catch {
+      /* optional */
+    }
   }
 
   const staticPaths = ['/', '/about']

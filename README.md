@@ -1,6 +1,6 @@
-# FIBER ATLAS C3
+# Natural Fiber Atlas
 
-Frontend-only Vite + React project for the Fiber Atlas experience.
+Frontend-only Vite + React project behind naturalfiberatlas.com (working title: Fiber Atlas C3).
 
 ## Local Development
 
@@ -97,6 +97,19 @@ This keeps host integration stable while allowing a future swap to npm-installed
 
 - Folder moves are intentionally deferred during the single-admin cutover.
 - Structural target and timing are documented in `docs/plans/2026-03-17-single-admin-structural-cleanup.md`.
+
+## Static pages and SEO
+
+`npm run build` prerenders the site after bundling (see `vite/prerender.ts`):
+
+- `dist/index.html`, `dist/about/index.html` and `dist/fiber/<id>/index.html` contain real HTML (heading, body copy, properties, links, Open Graph tags, JSON-LD). React mounts over it, so the experience is unchanged once JavaScript runs.
+- Profiles in the public grid are indexable and listed in `sitemap.xml`. Profiles that exist but are unlisted (draft, archived) still get a page when they have body copy, marked `noindex`.
+- `dist/404.html` is the app shell. Vercel serves it with a 404 status for unknown URLs, and the app renders its not-found page (or an unlisted stub) client-side.
+- URLs default to `https://naturalfiberatlas.com`. Set `VITE_SITE_URL` only to build for a different domain.
+- `vercel.json` has no catch-all rewrite any more; only `/admin*`, `/workbench*`, `/db` and `/canvas` fall back to the shell. Legacy profile ids redirect (keep the list in sync with `src/app/data/fiber-id-redirects.ts`).
+- Admin builds (`VITE_ENABLE_ADMIN=true`) skip prerendering.
+
+`npm run verify:bundle` checks the prerendered output after a build.
 
 ## Architecture
 

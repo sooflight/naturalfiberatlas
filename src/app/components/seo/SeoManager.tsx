@@ -6,7 +6,10 @@ import {
   defaultOgImageUrl,
   getDefaultMetaDescription,
   getSiteOrigin,
+  toShareImageUrl,
 } from "../../config/site";
+import { isPublicBrowseCatalogProfileId } from "../../data/public-catalog-gate";
+import { buildProfileDescription } from "../../seo/profile-seo";
 import { applyDocumentSeo } from "../../utils/document-seo";
 import { parseFiberPath } from "../../utils/hash-routing";
 
@@ -23,7 +26,7 @@ export function SeoManager() {
   useEffect(() => {
     const origin = getSiteOrigin();
     const defaultDescription = getDefaultMetaDescription();
-    const ogImage = defaultOgImageUrl();
+    let ogImage = defaultOgImageUrl();
     const path = pathWithQuery(location.pathname, location.search);
     const canonicalHref = origin ? new URL(path, origin).href : path;
 
@@ -61,16 +64,19 @@ export function SeoManager() {
         jsonLd = null;
       } else if (fiber) {
         title = `${fiber.name} — ${SITE_NAME}`;
-        pageDescription = `${fiber.name}: ${fiber.subtitle}`.slice(0, 200);
+        pageDescription = buildProfileDescription(fiber);
         ogType = "article";
-        robots = null;
+        /* Profiles kept out of the browse grid stay reachable by link but are not indexed. */
+        robots = isPublicBrowseCatalogProfileId(fiber.id, fiber.status) ? null : "noindex, follow";
+        ogImage = toShareImageUrl(fiber.image) ?? ogImage;
         jsonLd = {
           "@context": "https://schema.org",
           "@type": "Article",
           headline: fiber.name,
           description: pageDescription,
+          image: ogImage,
           url: canonicalHref,
-          isPartOf: { "@type": "WebSite", name: SITE_NAME },
+          isPartOf: { "@type": "WebSite", name: SITE_NAME, url: origin ? `${origin}/` : "/" },
         };
       } else {
         robots = null;
