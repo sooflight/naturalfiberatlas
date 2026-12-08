@@ -3,6 +3,7 @@ import { useImagePipeline } from "../context/image-pipeline";
 import { useCrossfade } from "../hooks/use-crossfade";
 import { useHasRealHover } from "../hooks/use-has-real-hover";
 import { useImageBrightness } from "../hooks/use-image-brightness";
+import { isRightSizedDelivery } from "../utils/image-warmup";
 import { usePrefersReducedMotion } from "../hooks/use-prefers-reduced-motion";
 import type { GalleryImageEntry } from "../data/fibers";
 import {
@@ -35,6 +36,12 @@ interface ProfileCardProps {
    */
   galleryPreviewEntries?: GalleryPreviewLine[] | GalleryImageEntry[];
   crossfadePaused?: boolean;
+  /**
+   * When true and the card has not shown its images yet, no image is requested.
+   * Used for cards hidden behind detail plates that were never scrolled into view.
+   * Once a card has loaded its images it keeps them.
+   */
+  suspendImageLoading?: boolean;
   category: string;
   isSelected?: boolean;
   onClick: () => void;
@@ -110,7 +117,12 @@ export function ProfileCard({
   profilePills,
   priority = false,
   fetchPriorityHigh = true,
+  suspendImageLoading = false,
 }: ProfileCardProps) {
+  const [imagesArmed, setImagesArmed] = useState(!suspendImageLoading);
+  useEffect(() => {
+    if (!suspendImageLoading) setImagesArmed(true);
+  }, [suspendImageLoading]);
   const pipeline = useImagePipeline();
   const revealed = isSelected ? "is-revealed" : "";
   const [hovered, setHovered] = useState(false);
@@ -120,7 +132,7 @@ export function ProfileCard({
   const primaryImgRef = useRef<HTMLImageElement | null>(null);
   const hasRealHover = useHasRealHover();
   const hoverLogRef = useRef(false);
-  const brightness = useImageBrightness(pipeline.transform(image, "glow"));
+  const brightness = useImageBrightness(imagesArmed ? pipeline.transform(image, "glow") : undefined);
   const nameShadow = useMemo(() => {
     const b = brightness ?? 0.4;
     const spread = 4 + b * 10;
@@ -143,6 +155,21 @@ export function ProfileCard({
     paused: (hasRealHover && hovered) || crossfadePaused,
   });
   const primarySrc = crossfadeLayers[0]?.url;
+  /* Crossfade layers the CDN cannot resize are full-size third-party originals (often 1–2 MB).
+     Unlock those one step ahead of the crossfade instead of all up front; right-sized layers
+     are cheap and load immediately as before. */
+  const [highestUnlockedLayer, setHighestUnlockedLayer] = useState(1);
+  useEffect(() => {
+    setHighestUnlockedLayer(1);
+  }, [id, primarySrc]);
+  useEffect(() => {
+    setHighestUnlockedLayer((prev) => Math.max(prev, activeIndex + 1));
+  }, [activeIndex]);
+  const isLayerUnlocked = useCallback(
+    (layerIndex: number, url: string) =>
+      layerIndex === 0 || layerIndex <= highestUnlockedLayer || isRightSizedDelivery(url),
+    [highestUnlockedLayer],
+  );
   const primaryImageFailed = failedLayerMap[0] === true;
   const useHighFetch = priority && fetchPriorityHigh;
   const prefersReducedMotion = usePrefersReducedMotion();
@@ -220,12 +247,15 @@ export function ProfileCard({
     return () => {
       cancelled = true;
     };
-  }, [primarySrc, id]);
+  }, [primarySrc, id, imagesArmed]);
 
   useEffect(() => {
     if (!imageStackRevealed || crossfadeLayers.length <= 1) return;
 
-    const urls = crossfadeLayers.slice(1).map((l) => l.url);
+    const urls = crossfadeLayers
+      .slice(1)
+      .filter((l, i) => isLayerUnlocked(i + 1, l.url))
+      .map((l) => l.url);
     let cancelled = false;
 
     const work = () => {
@@ -259,7 +289,7 @@ export function ProfileCard({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [fetchPriorityHigh, imageStackRevealed, crossfadeLayers]);
+  }, [fetchPriorityHigh, imageStackRevealed, crossfadeLayers, isLayerUnlocked]);
 
   const debugProfileCycle =
     import.meta.env.DEV
@@ -342,7 +372,7 @@ export function ProfileCard({
           transition: revealTransition,
         }}
       >
-        {crossfadeLayers.map((layer, layerIndex) => {
+        {imagesArmed && crossfadeLayers.map((layer, layerIndex) => {
           const isActive = layerIndex === activeIndex;
           const isPrevious = layerIndex === previousIndex && layerIndex !== activeIndex;
           const isFailed = failedLayerMap[layerIndex] === true;
@@ -354,6 +384,7 @@ export function ProfileCard({
           };
           const eagerLayer =
             priority && (layerIndex === 0 || fetchPriorityHigh);
+          if (!isLayerUnlocked(layerIndex, layer.url)) return null;
           return (
             <img
               key={`${layer.url}-${layerIndex}`}

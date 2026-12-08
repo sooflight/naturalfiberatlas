@@ -333,6 +333,15 @@ export function GridView({
   const atlasScrollPort = useAtlasScrollPort();
   const { visibleIds, observeCell, virtualIoGeneration } = useVirtualGrid(isDetailMode, atlasScrollPort);
 
+  /* The last cell set the observer reported while browsing. `visibleIds` is null on first
+     paint and whenever detail mode is open; without this every one of the catalog's cards
+     would mount at once and start downloading three images each (most of them full-size
+     third-party originals), before the visitor has scrolled. */
+  const lastBrowseVisibleIdsRef = useRef<Set<string> | null>(null);
+  if (visibleIds !== null) lastBrowseVisibleIdsRef.current = visibleIds;
+  /** Cards to mount on the very first paint, before the observer has reported anything. */
+  const initialMountCount = Math.max(8, cols * 4);
+
   /* Lock scroll while the lightbox is open: nested scrollport on desktop, `body` on mobile document scroll. */
   useEffect(() => {
     if (!lightboxFiberId) return;
@@ -1383,9 +1392,13 @@ export function GridView({
               const showDetail = isDetailMode && !isSelected && plateType && selectedFiberDetail;
               const profileOpacity = (isDetailMode && !isSelected) ? 0 : 1;
 
-              const isMounted = isVirtual
-                ? true
-                : (visibleIds === null || visibleIds.has(fiber.id));
+              const knownVisible = visibleIds ?? lastBrowseVisibleIdsRef.current;
+              const wasOnScreen = knownVisible ? knownVisible.has(fiber.id) : index < initialMountCount;
+              /* Detail mode mounts every cell (plate layout can land on any of them). */
+              const isMounted = isVirtual ? true : isDetailMode || wasOnScreen;
+              /* A card that is hidden behind a detail plate and was never on screen has no reason
+                 to download its images; they load normally once it scrolls into view. */
+              const suspendCardImages = isDetailMode && !isSelected && !wasOnScreen;
               const profileFull = fiber ? dataSource.getFiberById(fiber.id) : undefined;
               const primaryGallery = profileFull?.galleryImages ?? [];
               const mergedGallery = profileFull
@@ -1518,6 +1531,7 @@ export function GridView({
                           }
                           priority={gridImageLoad.eagerLoading}
                           fetchPriorityHigh={gridImageLoad.fetchPriorityHigh}
+                          suspendImageLoading={suspendCardImages}
                         />
                       </div>
 
