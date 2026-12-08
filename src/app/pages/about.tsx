@@ -27,8 +27,8 @@ function useOnScreen(ref: React.RefObject<HTMLElement | null>, rootMargin = "0px
 const featureCards = [
   {
     icon: Leaf,
-    title: "Sustainability Metrics",
-    desc: "Five-axis environmental scoring: water usage, carbon footprint, chemical processing, circularity, and overall environmental rating.",
+    title: "Origins & Seasons",
+    desc: "Where each material grows, which part of the plant or animal it comes from, when it is harvested, and how far back its use goes.",
     accentColor: "rgba(74, 222, 128, 0.12)",
     borderColor: "rgba(74, 222, 128, 0.15)",
     iconColor: "text-green-400/60",
@@ -44,7 +44,7 @@ const featureCards = [
   {
     icon: BookOpen,
     title: "Deep Profiles",
-    desc: "Each entry includes process diagrams, anatomical cross-sections, care instructions, cultural quotes, and worldwide nomenclature.",
+    desc: "Each entry covers processing steps, fiber anatomy, care instructions, cultural quotes, and worldwide nomenclature.",
     accentColor: "rgba(251, 191, 36, 0.08)",
     borderColor: "rgba(251, 191, 36, 0.12)",
     iconColor: "text-amber-400/60",
@@ -189,8 +189,8 @@ export function AboutPage() {
             }}
           >
             A comprehensive visual reference cataloguing the world's natural fibers,
-            textiles, and dyes. Each profile documents origin, processing, sustainability
-            metrics, and cultural significance — bridging traditional craft knowledge
+            textiles, and dyes. Each profile documents origin, processing, material
+            properties, and cultural significance — bridging traditional craft knowledge
             with modern material science.
           </p>
 
@@ -223,36 +223,6 @@ export function AboutPage() {
           {featureCards.map((card, i) => (
             <FeatureCard key={card.title} card={card} index={i} />
           ))}
-        </section>
-
-        {/* Data architecture */}
-        <section className="space-y-4">
-          <h3
-            className="text-white/50 tracking-[0.12em] uppercase"
-            style={{ fontSize: "10px", fontWeight: 600 }}
-          >
-            Data Architecture
-          </h3>
-          <div
-            className="relative overflow-hidden p-5 rounded-xl border border-white/[0.06] space-y-3"
-            style={{ background: "rgba(255,255,255,0.02)" }}
-          >
-            <div
-              className="pointer-events-none absolute -bottom-8 -left-8 w-40 h-40 rounded-full"
-              style={{
-                background: "radial-gradient(circle, rgba(251,191,36,0.06) 0%, transparent 70%)",
-                filter: "blur(25px)",
-              }}
-            />
-            <p className="text-white/35 relative" style={{ fontSize: "12px", lineHeight: 1.7 }}>
-              The Atlas uses a layered data provider pattern. Bundled profile data
-              serves as the read-only base layer. An extensible override system
-              writes changes to localStorage, which merge on top of bundled
-              defaults at read time. The <code className="text-amber-400/50">AtlasDataSource</code> interface
-              is designed so a GitHub Gist or Blob storage backend can be swapped
-              in with a single line change.
-            </p>
-          </div>
         </section>
 
         {/* Footer */}
