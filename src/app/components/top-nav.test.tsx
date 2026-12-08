@@ -85,7 +85,7 @@ describe("TopNav search sync", () => {
     });
   });
 
-  it("shows Textile top-level when textiles are live; hides Dye while dyes stay archived", () => {
+  it("shows Textile and Dye top-level categories now that both are live", () => {
     render(
       <TopNav activeNodeId={null} onNavigate={() => {}}>
         <div>content</div>
@@ -93,7 +93,7 @@ describe("TopNav search sync", () => {
     );
 
     expect(screen.getByRole("button", { name: /Textile Textile/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Dye Dye/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dye Dye/i })).toBeInTheDocument();
   });
 
   it("does not open the L2/L3 children strip when hovering the breadcrumb bar at a grid-scoped fiber family", async () => {
