@@ -23,6 +23,7 @@ import {
   mergeFiberGalleryWithFallback,
 } from "../data/atlas-data";
 import { useSwipe } from "../hooks/use-swipe";
+import { resolveProfileHeroImage } from "../utils/profile-hero-image";
 import { useImagePipeline } from "../context/image-pipeline";
 import { ProgressiveImage } from "./progressive-image";
 import { getAvailablePlates } from "./plate-availability";
@@ -45,7 +46,6 @@ import {
   plateLabelMap,
 } from "./plate-primitives";
 import {
-  X,
   ChevronDown,
   Layers,
 } from "lucide-react";
@@ -370,7 +370,8 @@ export function MobileDetailView({
     <AnimatePresence>
       {!isDismissing && (
         <motion.div
-          className="atlas-fixed-fill-screen z-[60]"
+          /* Sits under the site header (z-44/45) so the wordmark and Back stay usable. */
+          className="atlas-fixed-fill-screen z-[43]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -378,7 +379,7 @@ export function MobileDetailView({
         >
           {/* Backdrop */}
           <motion.div
-            className="absolute inset-0 bg-black/70"
+            className="absolute inset-0 bg-background"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -416,7 +417,7 @@ export function MobileDetailView({
               {/* Hero image */}
               <div className="absolute inset-0">
                 <ProgressiveImage
-                  src={fiber.image}
+                  src={resolveProfileHeroImage(fiber) || fiber.image}
                   preset="detail"
                   alt={fiber.name}
                   className="absolute inset-0 w-full h-full"
@@ -430,15 +431,7 @@ export function MobileDetailView({
                 />
               </div>
 
-              {/* Close button */}
-              <button
-                onClick={onClose}
-                className="absolute top-4 right-4 z-10 w-9 h-9 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-sm border border-white/10 text-white/60 hover:text-white/90 transition-colors cursor-pointer"
-                style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-                aria-label="Close"
-              >
-                <X size={16} />
-              </button>
+              {/* No close button here: the site header's Back stays above this view, and swipe-right or Escape also close it. */}
 
               {/* Hero content — bottom aligned */}
               <div className="absolute bottom-0 left-0 right-0 p-5 pb-8 z-10">
@@ -650,22 +643,6 @@ export function MobileDetailView({
                   aria-label={`Go to ${dotLabels[i]}`}
                   style={{ minWidth: 36, minHeight: 28 }}
                 >
-                  {/* Active label — always visible for the current plate */}
-                  <span
-                    className="whitespace-nowrap px-1.5 py-0.5 rounded transition-all duration-300"
-                    style={{
-                      fontSize: "10px",
-                      letterSpacing: "0.1em",
-                      textTransform: "uppercase" as const,
-                      fontWeight: 600,
-                      color: isActive ? "rgba(255,255,255,0.50)" : "rgba(255,255,255,0)",
-                      marginRight: 6,
-                      opacity: isActive ? 1 : 0,
-                      transform: isActive ? "translateX(0)" : "translateX(4px)",
-                    }}
-                  >
-                    {dotLabels[i]}
-                  </span>
                   {/* Dot */}
                   <span
                     className="block rounded-full transition-all duration-300 flex-shrink-0"
@@ -750,14 +727,10 @@ function GalleryRail({ images, fiberName, onOpenLightbox }: GalleryRailProps) {
         </span>
       </div>
 
-      {/* Horizontal rail */}
+      {/* Two-up grid: every image visible without sideways swiping */}
       <div
         ref={railRef}
-        className="flex gap-2.5 overflow-x-auto px-4 pb-4 scrollbar-none"
-        style={{
-          scrollSnapType: "x proximity",
-          WebkitOverflowScrolling: "touch",
-        }}
+        className="grid grid-cols-2 gap-2.5 px-4 pb-4"
       >
         {images.map((img, i) => (
           <button
@@ -766,12 +739,8 @@ function GalleryRail({ images, fiberName, onOpenLightbox }: GalleryRailProps) {
               const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
               onOpenLightbox(i, rect);
             }}
-            className="flex-shrink-0 relative overflow-hidden rounded-lg cursor-pointer group"
-            style={{
-              width: "clamp(200px, 55vw, 280px)",
-              aspectRatio: img.orientation === "portrait" ? "3/4" : "4/3",
-              scrollSnapAlign: "start",
-            }}
+            className="min-w-0 relative overflow-hidden rounded-lg cursor-pointer group"
+            style={{ aspectRatio: "3/4" }}
           >
             <img
               src={pipeline.transform(img.url, "filmstrip")}

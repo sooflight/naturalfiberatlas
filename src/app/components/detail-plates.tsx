@@ -603,7 +603,7 @@ export function WorldNamesPlate({ fiber }: { fiber: FiberProfile }) {
         <div className="min-h-full flex flex-col justify-center">
           <div className={`flex flex-col gap-[${sp.sm}]`}>
             {parsed.map((entry, i) => (
-              <div key={names[i]} className={`${cellPad} ${propertiesCellSurface} min-w-0`}>
+              <div key={`${i}-${names[i]}`} className={`${cellPad} ${propertiesCellSurface} min-w-0`}>
                 <div
                   className="flex min-w-0 items-start justify-between"
                   style={{ gap: sp.md }}

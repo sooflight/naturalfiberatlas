@@ -3,13 +3,14 @@ import { devices, expect, test } from '@playwright/test';
 test.use({ ...devices['iPhone 12'] });
 
 /**
- * Regression: mobile profile open + detail plates must not hit router/module errors
- * (e.g. invalid /fiber/... paths or failed overlay chunk loads surfacing as "Navigation error").
+ * Regression: opening a profile on a phone must show the single-column profile view
+ * (MobileDetailView) without router/module errors (e.g. invalid /fiber/... paths or failed
+ * overlay chunk loads surfacing as "Navigation error"), and the site header must stay usable.
  */
 test.describe('mobile fiber + detail flow', () => {
   test.setTimeout(90_000);
 
-  test('opens profile from grid, shows detail slots, no navigation error', async ({ page }) => {
+  test('opens profile from grid, shows the phone profile view, no navigation error', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('main')).toBeVisible();
 
@@ -20,13 +21,23 @@ test.describe('mobile fiber + detail flow', () => {
     await expect(page).toHaveURL(/\/fiber\//, { timeout: 15_000 });
     await expect(page.getByText('Navigation error')).toHaveCount(0);
 
-    const detailSlot = page.locator('.detail-card-slot').first();
-    await expect(detailSlot).toBeVisible({ timeout: 20_000 });
+    const profileView = page.locator('.mobile-detail-scroll');
+    await expect(profileView).toBeVisible({ timeout: 20_000 });
+    /* Phones lay no plates into the two-column grid behind the profile view. */
+    await expect(page.locator('.detail-card-slot')).toHaveCount(0);
 
-    /* Tap center of first detail plate (ScreenPlate / lightbox / in-card scroll — must not crash). */
-    const box = await detailSlot.boundingBox();
+    /* Tap the first plate after the hero (ScreenPlate / in-card scroll — must not crash). */
+    const firstPlate = page.locator('.mobile-detail-snap').nth(1);
+    await firstPlate.scrollIntoViewIfNeeded();
+    const box = await firstPlate.boundingBox();
     expect(box).toBeTruthy();
-    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + Math.min(box!.height / 2, 120));
     await expect(page.getByText('Navigation error')).toHaveCount(0);
+
+    /* The header's wordmark stays above the profile view and returns to the grid. */
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Natural Fiber Atlas$/ }).first().click();
+    await expect.poll(() => page.evaluate(() => window.location.pathname)).toBe('/');
+    await expect(profileView).toHaveCount(0);
   });
 });

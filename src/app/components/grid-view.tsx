@@ -49,6 +49,7 @@ import { getDetailSlotClassSuffix, computeDetailGridRenderPlan } from "../utils/
 import { isCloudinaryUploadDeliveryUrl } from "../utils/admin/imageUrl";
 import { buildProfileSearchDoc, scoreProfileSearch } from "../utils/profile-search";
 import { pickPreferredProfileHeroImage, resolveProfileHeroImage } from "../utils/profile-hero-image";
+import { MobileDetailView } from "./mobile-detail-view";
 import { getAvailablePlates } from "./plate-availability";
 import { DetailCard } from "./detail-card";
 import { Lightbox } from "./lightbox";
@@ -615,7 +616,8 @@ export function GridView({
         hasGalleryOverride: Array.isArray(gallery) && gallery.length > 0,
       },
     );
-    const layout = computePlateLayout(selectedId, filtered, cols, visibility, gallery);
+    /* Phones show the profile in MobileDetailView, so no grid plates are laid out behind it. */
+    const layout = computePlateLayout(isMobile ? null : selectedId, filtered, cols, visibility, gallery);
     emitDebugProbe(
       "H3",
       "src/app/components/grid-view.tsx:plateLayoutOutput",
@@ -629,7 +631,7 @@ export function GridView({
       },
     );
     return layout;
-  }, [selectedId, filtered, cols]);
+  }, [selectedId, filtered, cols, isMobile]);
 
   /* ── ScreenPlate hook — replaces inline screenPlateEntries/getCellRect ── */
   const { screenPlateInfo, screenPlateEntries, getCellRect, openScreenPlate, closeScreenPlate } = useScreenPlateState(
@@ -1652,6 +1654,32 @@ export function GridView({
               />
           );
         })()}
+      </AnimatePresence>
+
+      {/* Phones (cols ≤ 2): open profiles as a full-width, single-column stack instead of
+          narrow plates in the two-column grid, so text gets the whole screen width. */}
+      <AnimatePresence>
+        {isMobile && selectedFiberDetail && (
+          <MobileDetailView
+            key={`mobile-detail-${selectedFiberDetail.id}`}
+            fiber={selectedFiberDetail}
+            onClose={handleClose}
+            onSelectFiber={handleSelectFiber}
+            onOpenLightbox={(imageIndex, sourceRect) =>
+              openLightbox(selectedFiberDetail.id, imageIndex, sourceRect ?? null)
+            }
+            onOpenScreenPlate={(plateType, sourceRect, meta) =>
+              openScreenPlate({
+                plateType,
+                sourceRect,
+                cellIndex: 0,
+                fromMobileDetail: true,
+                quoteChunkSlot: meta?.quoteChunkSlot,
+                youtubeEmbedSlot: meta?.youtubeEmbedSlot,
+              })
+            }
+          />
+        )}
       </AnimatePresence>
 
       {/* ScreenPlate — fullscreen "double-inhale" detail view (desktop + mobile) */}
