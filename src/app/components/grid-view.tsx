@@ -47,6 +47,8 @@ import {
 } from "../utils/detail-hydration";
 import { getDetailSlotClassSuffix, computeDetailGridRenderPlan } from "../utils/detail-slot-classes";
 import { isCloudinaryUploadDeliveryUrl } from "../utils/admin/imageUrl";
+import { buildProfileSearchDoc, scoreProfileSearch } from "../utils/profile-search";
+import { pickPreferredProfileHeroImage, resolveProfileHeroImage } from "../utils/profile-hero-image";
 import { getAvailablePlates } from "./plate-availability";
 import { DetailCard } from "./detail-card";
 import { Lightbox } from "./lightbox";
@@ -104,36 +106,6 @@ function gridColumnStaggerPx(colIndex: number, cols: number, reducedMotion: bool
   return 94;
 }
 
-function pickPreferredProfileHeroImage(
-  primaryGallery: readonly GalleryImageEntry[],
-  mergedGallery: readonly GalleryImageEntry[],
-  fallbackImage: string | undefined,
-): string {
-  const fallbackTrim = fallbackImage?.trim() ?? "";
-  const firstPrimaryUrl = primaryGallery[0]?.url?.trim() ?? "";
-
-  if (firstPrimaryUrl) {
-    if (isCloudinaryUploadDeliveryUrl(firstPrimaryUrl)) return firstPrimaryUrl;
-    const firstUploadInPrimary = primaryGallery
-      .map((entry) => entry.url?.trim() ?? "")
-      .find((url) => url && isCloudinaryUploadDeliveryUrl(url));
-    if (firstUploadInPrimary) return firstUploadInPrimary;
-    return firstPrimaryUrl;
-  }
-
-  const firstGalleryUrl = mergedGallery[0]?.url?.trim() ?? "";
-
-  if (firstGalleryUrl && isCloudinaryUploadDeliveryUrl(firstGalleryUrl)) {
-    return firstGalleryUrl;
-  }
-
-  const firstUploadInGallery = mergedGallery
-    .map((entry) => entry.url?.trim() ?? "")
-    .find((url) => url && isCloudinaryUploadDeliveryUrl(url));
-  if (firstUploadInGallery) return firstUploadInGallery;
-
-  return firstGalleryUrl || fallbackTrim;
-}
 
 interface GridViewProps {
   hideHeader?: boolean;
@@ -392,6 +364,19 @@ export function GridView({
   /* ── Derived data (must be before warmup effect which uses filtered) ── */
   const filtered = useMemo(() => {
     const appliedSearch = selectedId ? search : deferredSearch;
+    const searchWorldNames = appliedSearch ? dataSource.getWorldNames() : {};
+    const searchScores = new Map<string, number>();
+    const searchScoreFor = (id: string, name: string): number => {
+      if (!appliedSearch) return 0;
+      let score = searchScores.get(id);
+      if (score === undefined) {
+        const profile = dataSource.getFiberById(id);
+        const doc = buildProfileSearchDoc(profile ?? { name }, searchWorldNames[id] ?? []);
+        score = scoreProfileSearch(doc, appliedSearch);
+        searchScores.set(id, score);
+      }
+      return score;
+    };
     const nextFiltered = fiberIndex.filter((f) => {
       const matchesStatus =
         adminMode || isPublicBrowseCatalogProfileId(f.id, f.status);
@@ -414,10 +399,13 @@ export function GridView({
                   ? getAnimalFiberSubtype(f) === activeFiberSubcategory
                 : getPlantFiberSubtype(f) === activeFiberSubcategory
         );
-      const matchesSearch =
-        !appliedSearch || f.name.toLowerCase().includes(appliedSearch.toLowerCase());
+      const matchesSearch = !appliedSearch || searchScoreFor(f.id, f.name) > 0;
       return matchesStatus && matchesCategory && matchesFiberSubcategory && matchesSearch;
     });
+    if (appliedSearch) {
+      /* Best matches first; Array.prototype.sort is stable, so ties keep catalog order. */
+      nextFiltered.sort((x, y) => searchScoreFor(y.id, y.name) - searchScoreFor(x.id, x.name));
+    }
     emitDebugProbe(
       "H1",
       "src/app/components/grid-view.tsx:filteredUseMemo",
@@ -463,9 +451,15 @@ export function GridView({
     const policy = getWarmupPolicy();
 
     /* Immediate: preload first N grid images for above-the-fold cards (no delay) */
+    /* Warm the image each card actually leads with (a gallery upload when there is one),
+       not the profile's raw `image` field, which is often a full-size hotlinked original. */
+    const heroImageFor = (entry: { id: string; image: string }): string => {
+      const profile = dataSource.getFiberById(entry.id);
+      return (profile ? resolveProfileHeroImage(profile) : "") || entry.image;
+    };
     const toPreload = policy.skip ? [] : filtered.slice(0, Math.max(8, cols * 2));
     for (const fiber of toPreload) {
-      const url = pipeline.transform(fiber.image, "grid");
+      const url = pipeline.transform(heroImageFor(fiber), "grid");
       if (url) {
         const img = new Image();
         img.src = url;
@@ -478,7 +472,7 @@ export function GridView({
       if (warmupDone.current) return;
       warmupDone.current = true;
       prefetchFiberDetails();
-      warmUpImageAnalysis(fiberIndex.map((f) => f.image), pipeline);
+      warmUpImageAnalysis(fiberIndex.map(heroImageFor), pipeline);
     };
 
     const deferred = window.setTimeout(startWarmup, policy.startDelayMs);

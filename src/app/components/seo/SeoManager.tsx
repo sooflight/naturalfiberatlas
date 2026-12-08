@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router";
-import { getFiberById } from "../../data/atlas-data";
+import { dataSource } from "../../data/data-provider";
+import { resolveProfileHeroImage } from "../../utils/profile-hero-image";
 import {
   absoluteUrl,
   defaultOgImageUrl,
@@ -55,7 +56,7 @@ export function SeoManager() {
       };
     } else {
       const fiberId = parseFiberPath(location.pathname);
-      const fiber = fiberId ? getFiberById(fiberId) : undefined;
+      const fiber = fiberId ? dataSource.getFiberById(fiberId) : undefined;
       if (fiberId && !fiber) {
         title = `Page not found — ${SITE_NAME}`;
         pageDescription = defaultDescription;
@@ -68,7 +69,7 @@ export function SeoManager() {
         ogType = "article";
         /* Profiles kept out of the browse grid stay reachable by link but are not indexed. */
         robots = isPublicBrowseCatalogProfileId(fiber.id, fiber.status) ? null : "noindex, follow";
-        ogImage = toShareImageUrl(fiber.image) ?? ogImage;
+        ogImage = toShareImageUrl(resolveProfileHeroImage(fiber)) ?? ogImage;
         jsonLd = {
           "@context": "https://schema.org",
           "@type": "Article",

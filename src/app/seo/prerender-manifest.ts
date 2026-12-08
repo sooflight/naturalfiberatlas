@@ -14,6 +14,7 @@ import {
   getDefaultMetaDescription,
   toShareImageUrl,
 } from "../config/site";
+import { resolveProfileHeroImage } from "../utils/profile-hero-image";
 import { SEO_SITE_NAME, buildProfileDescription, buildProfileTitle } from "./profile-seo";
 
 export interface PrerenderFact {
@@ -86,6 +87,7 @@ export function buildPrerenderManifest(): PrerenderManifest {
     const pills = f.profilePills ?? ({} as NonNullable<typeof f.profilePills>);
     const anatomy = anatomyData[f.id];
     const care = careData[f.id];
+    const hero = resolveProfileHeroImage(f);
     return {
       id: f.id,
       name: f.name,
@@ -94,8 +96,8 @@ export function buildPrerenderManifest(): PrerenderManifest {
       title: buildProfileTitle(f.name),
       description: buildProfileDescription(f),
       isPublic: isPublicBrowseCatalogProfileId(f.id, f.status),
-      shareImage: toShareImageUrl(f.image) ?? fallbackShare,
-      heroImage: heroFor(f.image),
+      shareImage: toShareImageUrl(hero) ?? fallbackShare,
+      heroImage: heroFor(hero),
       about: f.about ?? "",
       facts: compact([
         fact("Scientific name", pills.scientificName),
