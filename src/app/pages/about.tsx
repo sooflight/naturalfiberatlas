@@ -4,6 +4,7 @@
 
 import { Link } from "react-router";
 import { useAdminMode, useAtlasData } from "../context/atlas-data-context";
+import { isPublicBrowseCatalogProfileId } from "../data/public-catalog-gate";
 import { ArrowLeft, Leaf, Globe, BookOpen, FlaskConical } from "lucide-react";
 import { ATLAS_PILL_BASE_CLASS, ATLAS_PILL_IDLE_CLASS, NAV_FONT_STYLE } from "../components/atlas-shared";
 import { useEffect, useRef, useState } from "react";
@@ -26,8 +27,8 @@ function useOnScreen(ref: React.RefObject<HTMLElement | null>, rootMargin = "0px
 const featureCards = [
   {
     icon: Leaf,
-    title: "Sustainability Metrics",
-    desc: "Five-axis environmental scoring: water usage, carbon footprint, chemical processing, circularity, and overall environmental rating.",
+    title: "Origins & Seasons",
+    desc: "Where each material grows, which part of the plant or animal it comes from, when it is harvested, and how far back its use goes.",
     accentColor: "rgba(74, 222, 128, 0.12)",
     borderColor: "rgba(74, 222, 128, 0.15)",
     iconColor: "text-green-400/60",
@@ -43,7 +44,7 @@ const featureCards = [
   {
     icon: BookOpen,
     title: "Deep Profiles",
-    desc: "Each entry includes process diagrams, anatomical cross-sections, care instructions, cultural quotes, and worldwide nomenclature.",
+    desc: "Each entry covers processing steps, fiber anatomy, care instructions, cultural quotes, and worldwide nomenclature.",
     accentColor: "rgba(251, 191, 36, 0.08)",
     borderColor: "rgba(251, 191, 36, 0.12)",
     iconColor: "text-amber-400/60",
@@ -107,8 +108,9 @@ function FeatureCard({
 
 export function AboutPage() {
   const { adminMode } = useAdminMode();
-  const { fiberIndex } = useAtlasData();
-  const profileCount = fiberIndex.filter((f) => f.category !== "navigation-parent").length;
+  const { fibers } = useAtlasData();
+  /* Same rule as the browse grid and the header count, so the two numbers always agree. */
+  const profileCount = fibers.filter((f) => isPublicBrowseCatalogProfileId(f.id, f.status)).length;
 
   const heroRef = useRef<HTMLDivElement>(null);
   const heroVisible = useOnScreen(heroRef, "0px");
@@ -134,8 +136,11 @@ export function AboutPage() {
       />
 
       {/* Header */}
-      <header className="sticky top-0 z-50 backdrop-blur-2xl border-b border-white/[0.06] bg-[#111111]/80">
-        <div className="mx-auto max-w-3xl px-6 py-4 flex items-center gap-4">
+      <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#111111]/80 backdrop-blur-2xl">
+        <div
+          className="mx-auto flex max-w-3xl items-center gap-4 px-6 pb-4"
+          style={{ paddingTop: "calc(1rem + env(safe-area-inset-top, 0px))" }}
+        >
           <Link
             to="/"
             className={`flex items-center gap-1.5 px-3 py-1 ${ATLAS_PILL_BASE_CLASS} ${ATLAS_PILL_IDLE_CLASS}`}
@@ -184,8 +189,8 @@ export function AboutPage() {
             }}
           >
             A comprehensive visual reference cataloguing the world's natural fibers,
-            textiles, and dyes. Each profile documents origin, processing, sustainability
-            metrics, and cultural significance — bridging traditional craft knowledge
+            textiles, and dyes. Each profile documents origin, processing, material
+            properties, and cultural significance — bridging traditional craft knowledge
             with modern material science.
           </p>
 
@@ -220,38 +225,13 @@ export function AboutPage() {
           ))}
         </section>
 
-        {/* Data architecture */}
-        <section className="space-y-4">
-          <h3
-            className="text-white/50 tracking-[0.12em] uppercase"
-            style={{ fontSize: "10px", fontWeight: 600 }}
-          >
-            Data Architecture
-          </h3>
-          <div
-            className="relative overflow-hidden p-5 rounded-xl border border-white/[0.06] space-y-3"
-            style={{ background: "rgba(255,255,255,0.02)" }}
-          >
-            <div
-              className="pointer-events-none absolute -bottom-8 -left-8 w-40 h-40 rounded-full"
-              style={{
-                background: "radial-gradient(circle, rgba(251,191,36,0.06) 0%, transparent 70%)",
-                filter: "blur(25px)",
-              }}
-            />
-            <p className="text-white/35 relative" style={{ fontSize: "12px", lineHeight: 1.7 }}>
-              The Atlas uses a layered data provider pattern. Bundled profile data
-              serves as the read-only base layer. An extensible override system
-              writes changes to localStorage, which merge on top of bundled
-              defaults at read time. The <code className="text-amber-400/50">AtlasDataSource</code> interface
-              is designed so a GitHub Gist or Blob storage backend can be swapped
-              in with a single line change.
-            </p>
-          </div>
-        </section>
-
         {/* Footer */}
-        <footer className="border-t border-white/[0.06] pt-8 pb-16 flex items-center justify-between">
+        <footer
+          className="flex items-center justify-between border-t border-white/[0.06] pt-8"
+          style={{
+            paddingBottom: "max(4rem, calc(env(safe-area-inset-bottom, 0px) + 2.5rem))",
+          }}
+        >
           <span className="text-white/15" style={{ fontSize: "10px", letterSpacing: "0.12em" }}>
             NATURAL FIBER ATLAS
           </span>

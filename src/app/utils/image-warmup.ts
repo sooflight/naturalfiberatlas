@@ -39,6 +39,12 @@ const DEFAULT_DECODE_BATCH_SIZE = 3;
  */
 const decodedUrls = new Set<string>();
 
+/** True when the URL is a Cloudinary delivery URL carrying a resize transform. */
+export function isRightSizedDelivery(url: string | undefined): boolean {
+  if (!url) return false;
+  return /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/(?:upload|fetch)\/(?:[a-z]{1,3}_[^/,]+,?)+\//i.test(url);
+}
+
 export interface WarmupPolicy {
   skip: boolean;
   startDelayMs: number;
@@ -93,9 +99,15 @@ export function getWarmupPolicy(): WarmupPolicy {
  * @param imageUrls — raw image URLs for all fiber hero images
  * @param pipeline — the image transform pipeline to use for generating glow-preset URLs
  */
-export function warmUpImageAnalysis(imageUrls: string[], pipeline: ImageTransformPipeline): void {
+export function warmUpImageAnalysis(allImageUrls: string[], pipeline: ImageTransformPipeline): void {
   const policy = getWarmupPolicy();
   if (policy.skip) return;
+
+  /* Only warm images the CDN can deliver right-sized. A hotlinked third-party hero has no
+   * 24×32 variant, so "warming" it downloads the full original (often 1–2 MB) for every
+   * profile in the catalog before the visitor has scrolled. Those are analysed on demand
+   * when their profile opens instead. */
+  const imageUrls = allImageUrls.filter((url) => isRightSizedDelivery(pipeline.transform(url, "glow")));
 
   // Glow URLs (24×32) — same as useImageBrightness; drives frost params (brightness).
   const glowUrls = imageUrls

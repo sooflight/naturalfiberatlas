@@ -1,7 +1,7 @@
 /* @refresh reset */
 import { useAtlasData } from "../context/atlas-data-context";
 import { useAtlasScrollPort } from "../context/atlas-scroll-port-context";
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense, useDeferredValue } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useDeferredValue } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   getGalleryImages,
@@ -47,8 +47,12 @@ import {
 } from "../utils/detail-hydration";
 import { getDetailSlotClassSuffix, computeDetailGridRenderPlan } from "../utils/detail-slot-classes";
 import { isCloudinaryUploadDeliveryUrl } from "../utils/admin/imageUrl";
+import { buildProfileSearchDoc, scoreProfileSearch } from "../utils/profile-search";
+import { pickPreferredProfileHeroImage, resolveProfileHeroImage } from "../utils/profile-hero-image";
 import { getAvailablePlates } from "./plate-availability";
-import type { ScreenPlateEntry } from "./screen-plate";
+import { DetailCard } from "./detail-card";
+import { Lightbox } from "./lightbox";
+import { ScreenPlate, type ScreenPlateEntry } from "./screen-plate";
 import { Search, X } from "lucide-react";
 import { useImagePipeline } from "../context/image-pipeline";
 import { AtlasSiteFooter } from "./atlas-site-footer";
@@ -74,27 +78,6 @@ import {
   ATLAS_SEARCH_CLEAR_BUTTON_CLASS,
   ATLAS_SEARCH_INPUT_CLASS,
 } from "./atlas-shared";
-
-const LazyLightbox = lazy(async () => {
-  const mod = await import("./lightbox");
-  return { default: mod.Lightbox };
-});
-
-const LazyDetailCard = lazy(async () => {
-  const mod = await import("./detail-card");
-  return { default: mod.DetailCard };
-});
-
-const LazyScreenPlate = lazy(async () => {
-  const mod = await import("./screen-plate");
-  return { default: mod.ScreenPlate };
-});
-
-function preloadOverlayModules(): void {
-  void import("./detail-card");
-  void import("./lightbox");
-  void import("./screen-plate");
-}
 
 const categories = [
   { key: "all", label: "All" },
@@ -123,36 +106,6 @@ function gridColumnStaggerPx(colIndex: number, cols: number, reducedMotion: bool
   return 94;
 }
 
-function pickPreferredProfileHeroImage(
-  primaryGallery: readonly GalleryImageEntry[],
-  mergedGallery: readonly GalleryImageEntry[],
-  fallbackImage: string | undefined,
-): string {
-  const fallbackTrim = fallbackImage?.trim() ?? "";
-  const firstPrimaryUrl = primaryGallery[0]?.url?.trim() ?? "";
-
-  if (firstPrimaryUrl) {
-    if (isCloudinaryUploadDeliveryUrl(firstPrimaryUrl)) return firstPrimaryUrl;
-    const firstUploadInPrimary = primaryGallery
-      .map((entry) => entry.url?.trim() ?? "")
-      .find((url) => url && isCloudinaryUploadDeliveryUrl(url));
-    if (firstUploadInPrimary) return firstUploadInPrimary;
-    return firstPrimaryUrl;
-  }
-
-  const firstGalleryUrl = mergedGallery[0]?.url?.trim() ?? "";
-
-  if (firstGalleryUrl && isCloudinaryUploadDeliveryUrl(firstGalleryUrl)) {
-    return firstGalleryUrl;
-  }
-
-  const firstUploadInGallery = mergedGallery
-    .map((entry) => entry.url?.trim() ?? "")
-    .find((url) => url && isCloudinaryUploadDeliveryUrl(url));
-  if (firstUploadInGallery) return firstUploadInGallery;
-
-  return firstGalleryUrl || fallbackTrim;
-}
 
 interface GridViewProps {
   hideHeader?: boolean;
@@ -234,13 +187,17 @@ export function GridView({
     return `${FIBER_PATH_PREFIX}${encodeURIComponent(id)}${qs}`;
   }, []);
 
-  /** Relative to the atlas layout route (pathless parent) so RR7 resolves `/fiber/:id` correctly */
+  /**
+   * Must use an absolute `/fiber/:id` pathname: a relative `fiber/...` segment is resolved against the
+   * current URL path, so from `/fiber/hemp` it becomes `/fiber/hemp/fiber/other` (invalid route + broken
+   * lazy chunks / MIME errors on some clients).
+   */
   const navigateToFiberRoute = useCallback(
     (id: string, replace: boolean) => {
       const search = activeCategory !== "all" ? `?cat=${encodeURIComponent(activeCategory)}` : "";
       navigate(
         {
-          pathname: `fiber/${encodeURIComponent(id)}`,
+          pathname: `${FIBER_PATH_PREFIX}${encodeURIComponent(id)}`,
           ...(search ? { search } : {}),
         },
         { replace },
@@ -329,13 +286,6 @@ export function GridView({
     [detailInhalePhase],
   );
 
-  /* Preload detail/lightbox/screen chunks on mount — if we only start after
-     selection, the first open paints Suspense fallbacks until the chunk loads
-     (visible flicker when inhale opacity goes to 1). */
-  useEffect(() => {
-    preloadOverlayModules();
-  }, []);
-
   const { cols, gridGap } = useColumnCount();
   const isMobile = cols <= 2;
   const columnGap = isMobile ? "0.875rem" : gridGap;
@@ -355,15 +305,30 @@ export function GridView({
   const atlasScrollPort = useAtlasScrollPort();
   const { visibleIds, observeCell, virtualIoGeneration } = useVirtualGrid(isDetailMode, atlasScrollPort);
 
-  /* Lightbox is `fixed` but TopNav’s scrollport uses `transform: translateZ(0)`, so the overlay is tied to
-   * that scroller; wheel/touch still scrolls it unless we lock overflow while the gallery is open. */
+  /* The last cell set the observer reported while browsing. `visibleIds` is null on first
+     paint and whenever detail mode is open; without this every one of the catalog's cards
+     would mount at once and start downloading three images each (most of them full-size
+     third-party originals), before the visitor has scrolled. */
+  const lastBrowseVisibleIdsRef = useRef<Set<string> | null>(null);
+  if (visibleIds !== null) lastBrowseVisibleIdsRef.current = visibleIds;
+  /** Cards to mount on the very first paint, before the observer has reported anything. */
+  const initialMountCount = Math.max(8, cols * 4);
+
+  /* Lock scroll while the lightbox is open: nested scrollport on desktop, `body` on mobile document scroll. */
   useEffect(() => {
-    if (!lightboxFiberId || !atlasScrollPort) return;
-    const el = atlasScrollPort;
-    const prevOverflow = el.style.overflow;
-    el.style.overflow = "hidden";
+    if (!lightboxFiberId) return;
+    if (atlasScrollPort) {
+      const el = atlasScrollPort;
+      const prevOverflow = el.style.overflow;
+      el.style.overflow = "hidden";
+      return () => {
+        el.style.overflow = prevOverflow;
+      };
+    }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      el.style.overflow = prevOverflow;
+      document.body.style.overflow = prev;
     };
   }, [lightboxFiberId, atlasScrollPort]);
 
@@ -399,6 +364,19 @@ export function GridView({
   /* ── Derived data (must be before warmup effect which uses filtered) ── */
   const filtered = useMemo(() => {
     const appliedSearch = selectedId ? search : deferredSearch;
+    const searchWorldNames = appliedSearch ? dataSource.getWorldNames() : {};
+    const searchScores = new Map<string, number>();
+    const searchScoreFor = (id: string, name: string): number => {
+      if (!appliedSearch) return 0;
+      let score = searchScores.get(id);
+      if (score === undefined) {
+        const profile = dataSource.getFiberById(id);
+        const doc = buildProfileSearchDoc(profile ?? { name }, searchWorldNames[id] ?? []);
+        score = scoreProfileSearch(doc, appliedSearch);
+        searchScores.set(id, score);
+      }
+      return score;
+    };
     const nextFiltered = fiberIndex.filter((f) => {
       const matchesStatus =
         adminMode || isPublicBrowseCatalogProfileId(f.id, f.status);
@@ -421,10 +399,13 @@ export function GridView({
                   ? getAnimalFiberSubtype(f) === activeFiberSubcategory
                 : getPlantFiberSubtype(f) === activeFiberSubcategory
         );
-      const matchesSearch =
-        !appliedSearch || f.name.toLowerCase().includes(appliedSearch.toLowerCase());
+      const matchesSearch = !appliedSearch || searchScoreFor(f.id, f.name) > 0;
       return matchesStatus && matchesCategory && matchesFiberSubcategory && matchesSearch;
     });
+    if (appliedSearch) {
+      /* Best matches first; Array.prototype.sort is stable, so ties keep catalog order. */
+      nextFiltered.sort((x, y) => searchScoreFor(y.id, y.name) - searchScoreFor(x.id, x.name));
+    }
     emitDebugProbe(
       "H1",
       "src/app/components/grid-view.tsx:filteredUseMemo",
@@ -470,9 +451,15 @@ export function GridView({
     const policy = getWarmupPolicy();
 
     /* Immediate: preload first N grid images for above-the-fold cards (no delay) */
+    /* Warm the image each card actually leads with (a gallery upload when there is one),
+       not the profile's raw `image` field, which is often a full-size hotlinked original. */
+    const heroImageFor = (entry: { id: string; image: string }): string => {
+      const profile = dataSource.getFiberById(entry.id);
+      return (profile ? resolveProfileHeroImage(profile) : "") || entry.image;
+    };
     const toPreload = policy.skip ? [] : filtered.slice(0, Math.max(8, cols * 2));
     for (const fiber of toPreload) {
-      const url = pipeline.transform(fiber.image, "grid");
+      const url = pipeline.transform(heroImageFor(fiber), "grid");
       if (url) {
         const img = new Image();
         img.src = url;
@@ -484,10 +471,8 @@ export function GridView({
     const startWarmup = () => {
       if (warmupDone.current) return;
       warmupDone.current = true;
-      // Preload lazy overlay chunks ahead of first detail open.
-      preloadOverlayModules();
       prefetchFiberDetails();
-      warmUpImageAnalysis(fiberIndex.map((f) => f.image), pipeline);
+      warmUpImageAnalysis(fiberIndex.map(heroImageFor), pipeline);
     };
 
     const deferred = window.setTimeout(startWarmup, policy.startDelayMs);
@@ -508,7 +493,7 @@ export function GridView({
     };
   }, [filtered, cols, fiberIndex, isMobile, pipeline]);
 
-  /* ── Lazy detail loading (#5) ── */
+  /* ── Full profile for open detail row (#5) ── */
   const selectedFiberDetail = useFiberDetail(selectedId);
 
   /* ── Refs for crossfade & magnetic tilt ── */
@@ -1401,9 +1386,17 @@ export function GridView({
               const showDetail = isDetailMode && !isSelected && plateType && selectedFiberDetail;
               const profileOpacity = (isDetailMode && !isSelected) ? 0 : 1;
 
-              const isMounted = isVirtual
-                ? true
-                : (visibleIds === null || visibleIds.has(fiber.id));
+              const knownVisible = visibleIds ?? lastBrowseVisibleIdsRef.current;
+              const wasOnScreen = !fiber
+                ? false
+                : knownVisible
+                  ? knownVisible.has(fiber.id)
+                  : index < initialMountCount;
+              /* Detail mode mounts every cell (plate layout can land on any of them). */
+              const isMounted = isVirtual ? true : isDetailMode || wasOnScreen;
+              /* A card that is hidden behind a detail plate and was never on screen has no reason
+                 to download its images; they load normally once it scrolls into view. */
+              const suspendCardImages = isDetailMode && !isSelected && !wasOnScreen;
               const profileFull = fiber ? dataSource.getFiberById(fiber.id) : undefined;
               const primaryGallery = profileFull?.galleryImages ?? [];
               const mergedGallery = profileFull
@@ -1473,8 +1466,7 @@ export function GridView({
                           }}
                           transition={{ duration: DETAIL_FADE, delay: detailShellDelay, ease: EXHALE_EASE }}
                         >
-                          <Suspense fallback={<div className="h-full w-full rounded-xl border border-white/[0.08] bg-[#0a0a0a]" aria-hidden />}>
-                            <LazyDetailCard
+                          <DetailCard
                               fiber={selectedFiberDetail!}
                               plateType={plateType!}
                               contentDelay={detailDelay}
@@ -1494,6 +1486,9 @@ export function GridView({
                                     sourceRect: el.getBoundingClientRect(),
                                     cellIndex: index,
                                     quoteChunkSlot: quoteChunkSlotByCell.get(index),
+                                    ...(pt === "youtubeEmbed"
+                                      ? { youtubeEmbedSlot: youtubeEmbedSlotByCell.get(index) }
+                                      : {}),
                                   });
                                 }
                               }}
@@ -1503,7 +1498,6 @@ export function GridView({
                               youtubeEmbedSlot={youtubeEmbedSlotByCell.get(index) ?? 0}
                               quoteChunkSlot={quoteChunkSlotByCell.get(index) ?? 0}
                             />
-                          </Suspense>
                         </motion.div>
                       </AnimatePresence>
                     )
@@ -1535,6 +1529,7 @@ export function GridView({
                           }
                           priority={gridImageLoad.eagerLoading}
                           fetchPriorityHigh={gridImageLoad.fetchPriorityHigh}
+                          suspendImageLoading={suspendCardImages}
                         />
                       </div>
 
@@ -1555,8 +1550,7 @@ export function GridView({
                             }}
                             transition={{ duration: DETAIL_FADE, delay: detailShellDelay, ease: EXHALE_EASE }}
                           >
-                            <Suspense fallback={<div className="h-full w-full rounded-xl border border-white/[0.08] bg-[#0a0a0a]" aria-hidden />}>
-                              <LazyDetailCard
+                            <DetailCard
                                 fiber={selectedFiberDetail!}
                                 plateType={plateType!}
                                 contentDelay={detailDelay}
@@ -1576,6 +1570,9 @@ export function GridView({
                                       sourceRect: el.getBoundingClientRect(),
                                       cellIndex: index,
                                       quoteChunkSlot: quoteChunkSlotByCell.get(index),
+                                      ...(pt === "youtubeEmbed"
+                                        ? { youtubeEmbedSlot: youtubeEmbedSlotByCell.get(index) }
+                                        : {}),
                                     });
                                   }
                                 }}
@@ -1585,7 +1582,6 @@ export function GridView({
                                 youtubeEmbedSlot={youtubeEmbedSlotByCell.get(index) ?? 0}
                                 quoteChunkSlot={quoteChunkSlotByCell.get(index) ?? 0}
                               />
-                            </Suspense>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1646,8 +1642,7 @@ export function GridView({
           );
           if (!lbFiber || gallery.length === 0) return null;
           return (
-            <Suspense fallback={<div className="fixed inset-0 z-[95] grid place-items-center bg-black/70 text-white/60 tracking-[0.14em] uppercase" style={ATLAS_GRID_LOADING_STYLE}>Loading gallery</div>}>
-              <LazyLightbox
+            <Lightbox
                 key="lightbox"
                 images={gallery}
                 fiberName={lbFiber.name}
@@ -1655,7 +1650,6 @@ export function GridView({
                 initialIndex={lightboxInitialIndex}
                 sourceRect={lightboxSourceRect}
               />
-            </Suspense>
           );
         })()}
       </AnimatePresence>
@@ -1664,38 +1658,41 @@ export function GridView({
       <AnimatePresence>
         {screenPlateInfo && selectedFiberDetail && (() => {
           const fromMobileDetail = screenPlateInfo.fromMobileDetail === true;
-          const plates = fromMobileDetail && mobileScreenPlateEntries
+          const useMobileScreenPlateLayout =
+            (fromMobileDetail || isMobile)
+            && mobileScreenPlateEntries !== null
+            && mobileScreenPlateEntries.length > 0;
+          const plates = useMobileScreenPlateLayout
             ? mobileScreenPlateEntries
             : screenPlateEntries;
-          const plateGetCellRect = fromMobileDetail && screenPlateInfo
+          const plateGetCellRect = useMobileScreenPlateLayout && screenPlateInfo
             ? (_cellIndex: number) => screenPlateInfo.sourceRect
             : getCellRect;
-          return plates.length > 0 ? (
-          <Suspense fallback={<div className="fixed inset-0 z-[89] grid place-items-center bg-black/70 text-white/60 tracking-[0.14em] uppercase" style={ATLAS_GRID_LOADING_STYLE}>Loading detail view</div>}>
-            {(() => {
-              const screenFiber = dataSource.getFiberById(selectedFiberDetail.id);
-              const screenGallery = mergeFiberGalleryWithFallback(
-                selectedFiberDetail.id,
-                screenFiber ?? selectedFiberDetail,
-              );
-              return (
-            <LazyScreenPlate
+          if (plates.length === 0) return null;
+          const screenFiber = dataSource.getFiberById(selectedFiberDetail.id);
+          const screenGallery = mergeFiberGalleryWithFallback(
+            selectedFiberDetail.id,
+            screenFiber ?? selectedFiberDetail,
+          );
+          return (
+            <ScreenPlate
               key="screen-plate"
               fiber={selectedFiberDetail}
               initialPlateType={screenPlateInfo.plateType}
-              initialCellIndex={screenPlateInfo.cellIndex}
+              initialCellIndex={useMobileScreenPlateLayout ? undefined : screenPlateInfo.cellIndex}
               initialQuoteChunkSlot={screenPlateInfo.quoteChunkSlot}
+              initialYoutubeEmbedSlot={screenPlateInfo.youtubeEmbedSlot}
               plates={plates}
               sourceRect={screenPlateInfo.sourceRect}
               getCellRect={plateGetCellRect}
               galleryImages={screenGallery}
               gallerySlotImages={
-                fromMobileDetail && mobileContactGalleryMaps
+                useMobileScreenPlateLayout && mobileContactGalleryMaps
                   ? mobileContactGalleryMaps.images
                   : gallerySlotImages
               }
               gallerySlotStartIndex={
-                fromMobileDetail && mobileContactGalleryMaps
+                useMobileScreenPlateLayout && mobileContactGalleryMaps
                   ? mobileContactGalleryMaps.starts
                   : gallerySlotStartIndex
               }
@@ -1708,10 +1705,7 @@ export function GridView({
                 handleSelectFiber(id);
               }}
             />
-              );
-            })()}
-          </Suspense>
-          ) : null;
+          );
         })()}
       </AnimatePresence>
     </div>

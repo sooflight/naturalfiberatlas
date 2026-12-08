@@ -35,6 +35,7 @@ const REGISTRY: NavIdMapping[] = [
   { frontendId: "animal",      adminId: "animal-protein",       thumbCandidates: ["animal-protein", "animal"] },
   { frontendId: "regen",       adminId: "mineral-regenerated",  thumbCandidates: ["mineral-regenerated", "regen"] },
   { frontendId: "textile",     adminId: "textile",              thumbCandidates: ["textile-portal-thumbnail", "textile"] },
+  { frontendId: "dye",         adminId: "dyes",                 thumbCandidates: ["dyes", "dye"] },
 ];
 
 /**

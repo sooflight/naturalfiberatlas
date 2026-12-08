@@ -29,7 +29,7 @@
   --atlas-grid-pill: clamp(10px, 2.2svw, 11px);
   --atlas-grid-close: clamp(11px, 2.5svw, 13px);
   --atlas-grid-subhead: clamp(10px, 2svw, 11px);
-  --atlas-grid-subhead-muted: clamp(9px, 1.8svw, 10px);
+  --atlas-grid-subhead-muted: clamp(10px, 1.8svw, 11px);
   --atlas-grid-hint: clamp(10px, 2svw, 11px);
   --atlas-grid-link: clamp(10px, 2svw, 11px);
   --atlas-grid-empty-title: clamp(10px, 2.5svw, 11px);
@@ -39,11 +39,13 @@
 
   /* TopNav — wordmark uses --atlas-grid-title; profile count uses --atlas-grid-subhead-muted;
      portal/path/strip labels under thumbnails */
-  --atlas-nav-thumb-label: clamp(8px, 1.15svw, 9px);
+  --atlas-nav-thumb-label: clamp(10px, 1.15svw, 11px);
 
   /* Scroll padding under overlaid TopNav — fixed so the grid does not shift when chrome height
      changes (scroll-collapse, L2/L3 drawer, profile detail). Extra nav rows draw on top of content. */
   --atlas-main-scroll-top-gutter: 10.5rem;
+  /* Canonical app shell height. Default to visual viewport variable (set in JS) with a dynamic unit fallback. */
+  --atlas-effective-vvh: var(--atlas-vvh, 100dvh);
 }
 
 @media (max-width: 767px) {
@@ -51,6 +53,14 @@
     /* Tighter than 15rem: scroll spacer matched closer to wordmark + search + L1 strip;
        L2/L3 drawers still overlay the grid per TopNav scroll architecture. */
     --atlas-main-scroll-top-gutter: 13.75rem;
+  }
+}
+
+/* iOS WebKit can occasionally report a visual viewport taller than what is truly visible while
+   bottom browser controls are present. Clamp to `100svh` there to avoid bottom crop. */
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --atlas-effective-vvh: min(var(--atlas-vvh, 100dvh), 100svh);
   }
 }
 
@@ -74,17 +84,19 @@
      leave a strip of body background above the bottom browser chrome; fill-available
      tracks the visible web view more reliably.
      `--atlas-vvh` (px) is set from `visualViewport.height` in main.tsx so the shell
-     matches the *visible* webview when browser UI overlaps content (e.g. Android Chrome). */
+     matches the *visible* webview when browser UI overlaps content (e.g. Android Chrome).
+     #root is a flex column so `h-full` reaches TopNav through RouterProvider fragments. */
   html {
     font-size: var(--font-size);
+    margin: 0;
+    padding: 0;
+    width: 100%;
     height: 100%;
+    min-height: 100vh;
     min-height: 100dvh;
     min-height: -webkit-fill-available;
-    min-height: var(--atlas-vvh);
-  }
-
-  html {
-    height: var(--atlas-vvh);
+    min-height: var(--atlas-effective-vvh);
+    height: var(--atlas-effective-vvh);
   }
 
   body {
@@ -93,25 +105,37 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+    margin: 0;
+    padding: 0;
+    width: 100%;
     height: 100%;
+    min-height: 100vh;
     min-height: 100dvh;
     min-height: -webkit-fill-available;
-    min-height: var(--atlas-vvh);
-  }
-
-  body {
-    height: var(--atlas-vvh);
+    min-height: var(--atlas-effective-vvh);
+    height: var(--atlas-effective-vvh);
   }
 
   #root {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    width: 100%;
     height: 100%;
+    min-height: 100vh;
     min-height: 100dvh;
     min-height: -webkit-fill-available;
-    min-height: var(--atlas-vvh);
+    min-height: var(--atlas-effective-vvh);
+    height: var(--atlas-effective-vvh);
   }
 
-  #root {
-    height: var(--atlas-vvh);
+  /* Class toggled by TopNav on mobile — document scroll; TopNav shell uses min-height in px from JS. */
+  html.atlas-mobile-document-scroll,
+  html.atlas-mobile-document-scroll body,
+  html.atlas-mobile-document-scroll #root {
+    height: auto;
+    min-height: var(--atlas-effective-vvh);
   }
 
   h1 {
@@ -167,7 +191,10 @@
 
 @layer utilities {
   .min-h-atlas-vvh {
-    min-height: var(--atlas-vvh, 100svh);
+    min-height: 100vh;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+    min-height: var(--atlas-effective-vvh, 100dvh);
   }
 
   /*
@@ -179,7 +206,14 @@
     inset-inline: 0;
     top: 0;
     width: 100%;
-    height: var(--atlas-vvh, 100svh);
+    min-height: 100vh;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+    min-height: var(--atlas-effective-vvh, 100dvh);
+    height: 100vh;
+    height: 100dvh;
+    height: -webkit-fill-available;
+    height: var(--atlas-effective-vvh, 100dvh);
   }
 }
 
@@ -450,7 +484,7 @@ q,
     --radius: 0.375rem;
 
     --atlas-grid-title: clamp(13px, 3.2svw, 15px);
-    --atlas-grid-search: clamp(9px, 2.5svw, 11px);
+    --atlas-grid-search: clamp(10px, 2.5svw, 11px);
     --atlas-grid-pill: clamp(11px, 2.9svw, 12px);
     --atlas-grid-close: clamp(12px, 3.2svw, 14px);
     --atlas-grid-subhead: clamp(11px, 2.8svw, 12px);
@@ -461,7 +495,7 @@ q,
     --atlas-grid-empty-body: clamp(13px, 3.6svw, 15px);
     --atlas-grid-empty-cta: clamp(11px, 2.9svw, 12px);
     --atlas-grid-loading: clamp(11px, 3svw, 12px);
-    --atlas-nav-thumb-label: clamp(9px, 1.35svw, 10px);
+    --atlas-nav-thumb-label: clamp(10px, 1.35svw, 11px);
 
     /* Profile grid titles — slightly smaller than ≥640px so names don’t dominate narrow cards */
     --atlas-profile-card-name-size: clamp(12px, 4.4cqi, 17px);

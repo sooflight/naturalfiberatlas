@@ -9,7 +9,7 @@ const BUNDLED_CENSUS_BASELINE = {
   navLeafProfiles: 151,
   passports: 59,
   /** Bundled catalog + passport merge — published count matches public grid (Git + promoted, no localStorage). */
-  unifiedBundledPublishedLive: 79,
+  unifiedBundledPublishedLive: 117,
   unifiedBundledCatalogRows: 174,
   /** Passport registry keys with no bundled catalog row (legacy / staging); drive toward 0 over time. */
   unifiedOrphanPassportKeys: 5,

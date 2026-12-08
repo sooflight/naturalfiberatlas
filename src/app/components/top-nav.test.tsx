@@ -28,6 +28,34 @@ describe("TopNav search sync", () => {
     expect(screen.getByLabelText("Clear search")).toBeInTheDocument();
   });
 
+  it("renders mobile secondary chrome with search below the fixed wordmark row", () => {
+    deviceState.isMobile = true;
+    render(
+      <TopNav activeNodeId={null} onNavigate={() => {}}>
+        <div>content</div>
+      </TopNav>,
+    );
+
+    const secondary = screen.getByTestId("atlas-mobile-secondary-chrome");
+    expect(secondary).toBeInTheDocument();
+    expect(secondary.querySelector('[aria-label="Search fibers"]')).not.toBeNull();
+    deviceState.isMobile = false;
+  });
+
+  it("hides category slot on mobile when hideCategoryNavStrip but keeps search in secondary chrome", () => {
+    deviceState.isMobile = true;
+    render(
+      <TopNav activeNodeId={null} onNavigate={() => {}} hideCategoryNavStrip>
+        <div>content</div>
+      </TopNav>,
+    );
+
+    expect(screen.queryByTestId("atlas-nav-category-slot")).toBeNull();
+    expect(screen.getByTestId("atlas-mobile-secondary-chrome")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search fibers")).toBeInTheDocument();
+    deviceState.isMobile = false;
+  });
+
   it("shows tap-first subcategory toggle on mobile after selecting a parent node", () => {
     deviceState.isMobile = true;
     const onNavigate = vi.fn();
@@ -57,7 +85,7 @@ describe("TopNav search sync", () => {
     });
   });
 
-  it("shows Textile top-level when textiles are live; hides Dye while dyes stay archived", () => {
+  it("shows Textile and Dye top-level categories now that both are live", () => {
     render(
       <TopNav activeNodeId={null} onNavigate={() => {}}>
         <div>content</div>
@@ -65,7 +93,7 @@ describe("TopNav search sync", () => {
     );
 
     expect(screen.getByRole("button", { name: /Textile Textile/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Dye Dye/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dye Dye/i })).toBeInTheDocument();
   });
 
   it("does not open the L2/L3 children strip when hovering the breadcrumb bar at a grid-scoped fiber family", async () => {
@@ -203,7 +231,7 @@ describe("TopNav search sync", () => {
     expect(shell).toHaveClass("min-h-0");
   });
 
-  it("pins shell height to atlas visual viewport fallback", () => {
+  it("leaves TopNav shell height to visualViewport sync (inline px), not React style", () => {
     const { container } = render(
       <TopNav activeNodeId={null} onNavigate={() => {}}>
         <div>content</div>
@@ -212,8 +240,8 @@ describe("TopNav search sync", () => {
 
     const shell = container.querySelector('[data-atlas-viewport-shell="topnav"]') as HTMLElement | null;
     expect(shell).not.toBeNull();
-    expect(shell?.style.height).toBe("var(--atlas-vvh, 100svh)");
-    expect(shell?.style.maxHeight).toBe("var(--atlas-vvh, 100svh)");
+    expect(shell?.style.height).toBe("");
+    expect(shell?.style.maxHeight).toBe("");
   });
 
   it("accounts for dynamic mobile browser chrome in bottom content padding", () => {
@@ -229,7 +257,7 @@ describe("TopNav search sync", () => {
     expect(scrollFill).not.toBeNull();
     const paddingBottom = scrollFill?.style.paddingBottom ?? "";
     expect(paddingBottom).toContain("safe-area-inset-bottom");
-    expect(paddingBottom).toContain("100lvh");
-    expect(paddingBottom).toContain("100svh");
+    expect(paddingBottom).toContain("--atlas-vv-bottom-occlusion");
+    expect(paddingBottom).toContain("--atlas-vv-bottom-fallback-reserve");
   });
 });

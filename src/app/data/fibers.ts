@@ -1248,9 +1248,13 @@ const sequenceRank: Record<FiberCategory, number> = {
 /* Keep all fiber profiles grouped at the top of the default sequence. */
 fibers.sort((a, b) => sequenceRank[a.category] - sequenceRank[b.category]);
 
+/* Profiles without an explicit status are published. Dyes used to default to archived while
+   the category was being written; they now publish like fibers and textiles. Anything that
+   should stay out of the public grid sets `status: "archived"` explicitly, or is archived
+   through its material passport (see public-catalog-gate.ts). */
 for (const profile of fibers) {
   if (profile.status) continue;
-  profile.status = profile.category === "dye" ? "archived" : "published";
+  profile.status = "published";
 }
 
 

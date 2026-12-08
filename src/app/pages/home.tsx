@@ -6,7 +6,9 @@
  */
 
 import { useState, useMemo } from "react";
-import { Outlet, useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
+import { dataSource } from "../data/data-provider";
+import { parseFiberPath } from "../utils/hash-routing";
 import { AtlasSiteFooter } from "../components/atlas-site-footer";
 import { GridView } from "../components/grid-view";
 import { TopNav } from "../components/top-nav";
@@ -19,6 +21,10 @@ export { mapNavToGridFilters };
 
 export function HomeAtlasLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
+  /* The page heading names the open profile so each /fiber/:id URL has its own <h1>. */
+  const openProfileId = parseFiberPath(location.pathname);
+  const openProfileName = openProfileId ? dataSource.getFiberById(openProfileId)?.name : undefined;
   const [activeNodeId, setActiveNodeId] = useState<string | null>(null);
   const [previewNodeId, setPreviewNodeId] = useState<string | null>(null);
   const [debouncedPreviewNodeId, setDebouncedPreviewNodeId] = useState<string | null>(null);
@@ -53,7 +59,7 @@ export function HomeAtlasLayout() {
 
   return (
     <>
-      <h1 className="sr-only">Natural Fiber Atlas</h1>
+      <h1 className="sr-only">{openProfileName ?? "Natural Fiber Atlas"}</h1>
       <TopNav
         activeNodeId={activeNodeId}
         onNavigate={(id) => {

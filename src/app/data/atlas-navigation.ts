@@ -28,14 +28,14 @@ export const atlasNavigation: NavNode[] = [
   ]),
   n("regen", "Rayon"),
   n("textile", "Textile"),
+  n("dye", "Dye"),
 ];
 
+/** Dye sub-groups, held back until profiles are tagged natural / synthetic / bio. */
 export const archivedNavigation: NavNode[] = [
-  n("dye", "Dye", [
-    n("natural-dye", "Natural"),
-    n("synthetic-dye", "Synthetic"),
-    n("bio-dye", "Bio"),
-  ]),
+  n("natural-dye", "Natural"),
+  n("synthetic-dye", "Synthetic"),
+  n("bio-dye", "Bio"),
 ];
 
 export function findNode(nodes: NavNode[], targetId: string): NavNode | null {

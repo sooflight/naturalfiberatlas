@@ -32,8 +32,40 @@ const ANGLE_EPSILON = 0.06;
  * - **Virtual scroll / content visibility**: less scroll churn on long grids indirectly smooths
  *   any scroll-linked chrome.
  */
+/** Gets scrollTop from an Element or Window (for document scrolling). */
+function getScrollTop(source: Element | Window): number {
+  if (source instanceof Window) {
+    return (
+      window.scrollY ??
+      window.pageYOffset ??
+      document.documentElement.scrollTop ??
+      document.body.scrollTop ??
+      0
+    );
+  }
+  return (source as Element).scrollTop ?? 0;
+}
+
+/**
+ * Drives the NFA logo mark rotation from the main atlas scrollport. Rotation is derived from
+ * absolute `scrollTop` (not frame deltas), so it stays consistent for continuous scroll.
+ *
+ * Updates the transform on the host element via the DOM instead of React state, so scrolling
+ * does not re-render the full top nav every frame. When motion is allowed, angle eases toward
+ * the scroll-derived target each frame to soften scroll event jitter vs. display refresh.
+ *
+ * Supports both element scroll containers (desktop) and window/document scroll (mobile).
+ *
+ * Higher-level alternatives (for future consideration):
+ * - **scroll-driven animations** (`animation-timeline: scroll()` / ViewTimeline): ties rotation
+ *   directly to scroll position on the compositor where supported; needs fallbacks.
+ * - **Merge scroll listeners** in the shell: one rAF per frame reading `scrollTop` and fanning
+ *   out to logo + nav-strip logic reduces duplicate work vs. several independent listeners.
+ * - **Virtual scroll / content visibility**: less scroll churn on long grids indirectly smooths
+ *   any scroll-linked chrome.
+ */
 export function useNfaMarkScrollRotation(
-  scrollPort: HTMLElement | null,
+  scrollPort: Element | Window | null,
   prefersReducedMotion: boolean,
 ): {
   nfaMarkTransformHostRef: (el: HTMLSpanElement | null) => void;
@@ -71,10 +103,10 @@ export function useNfaMarkScrollRotation(
     rafRef.current = null;
     if (!scrollPort || prefersReducedMotion) return;
 
-    const targetDeg = scrollPort.scrollTop * DEGREES_PER_PIXEL;
+    const targetDeg = getScrollTop(scrollPort) * DEGREES_PER_PIXEL;
     let current = currentDegRef.current;
     if (current == null) {
-      snapToScrollTop(scrollPort.scrollTop);
+      snapToScrollTop(getScrollTop(scrollPort));
       return;
     }
 
@@ -104,7 +136,7 @@ export function useNfaMarkScrollRotation(
         currentDegRef.current = null;
         return;
       }
-      snapToScrollTop(scrollPort.scrollTop);
+      snapToScrollTop(getScrollTop(scrollPort));
     },
     [prefersReducedMotion, scrollPort, snapToScrollTop],
   );
@@ -115,15 +147,17 @@ export function useNfaMarkScrollRotation(
       return;
     }
 
-    snapToScrollTop(scrollPort.scrollTop);
+    snapToScrollTop(getScrollTop(scrollPort));
 
     const onScroll = () => {
       scheduleTick();
     };
 
-    scrollPort.addEventListener("scroll", onScroll, { passive: true });
+    // Use window for document-level scroll (mobile), element for container scroll (desktop)
+    const scrollTarget = scrollPort instanceof Window ? scrollPort : scrollPort;
+    scrollTarget.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      scrollPort.removeEventListener("scroll", onScroll);
+      scrollTarget.removeEventListener("scroll", onScroll);
       cancelRaf();
     };
   }, [scrollPort, prefersReducedMotion, snapToScrollTop, scheduleTick, cancelRaf]);
@@ -136,7 +170,7 @@ export function useNfaMarkScrollRotation(
       el.style.transform = "";
       currentDegRef.current = null;
     } else {
-      snapToScrollTop(scrollPort.scrollTop);
+      snapToScrollTop(getScrollTop(scrollPort));
     }
   }, [prefersReducedMotion, scrollPort, snapToScrollTop, cancelRaf]);
 

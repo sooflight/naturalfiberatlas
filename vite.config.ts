@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { adminPlugin } from './vite/admin-plugin'
 import { generateSeoStaticFiles } from './vite/seo-static'
+import { PRERENDER_CHILD_FLAG, prerenderSite } from './vite/prerender'
 
 const OPENROUTER_API_URL = 'https://openrouter.ai/api/v1/chat/completions'
 const DEFAULT_OPENROUTER_MODEL = 'openai/gpt-4o-mini'
@@ -60,12 +61,27 @@ function seoStaticFilesPlugin(env: Record<string, string>) {
         next()
       })
     },
-    closeBundle() {
+    /**
+     * After the client bundle is written: prerender every route to static HTML and emit
+     * sitemap.xml + robots.txt for the public catalog (see vite/prerender.ts).
+     * Admin builds skip prerendering and only get the SEO files.
+     */
+    async closeBundle() {
+      if (process.env[PRERENDER_CHILD_FLAG]) return
       const dist = path.resolve(__dirname, 'dist')
-      if (!fs.existsSync(dist)) return
-      const { robots, sitemap } = generateSeoStaticFiles(env, process.cwd())
-      fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap, 'utf8')
-      fs.writeFileSync(path.join(dist, 'robots.txt'), robots, 'utf8')
+      if (!fs.existsSync(path.join(dist, 'index.html'))) return
+      if ((env.VITE_ENABLE_ADMIN ?? '').trim() === 'true') {
+        const { robots, sitemap } = generateSeoStaticFiles(env, process.cwd(), { isBuild: true })
+        fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap, 'utf8')
+        fs.writeFileSync(path.join(dist, 'robots.txt'), robots, 'utf8')
+        /* No prerendered routes here, so let the host fall back to the app shell for deep links. */
+        fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, '404.html'))
+        return
+      }
+      const result = await prerenderSite(__dirname, env)
+      console.log(
+        `prerendered ${result.publicProfiles} public + ${result.unlistedProfiles} unlisted profile pages`,
+      )
     },
   }
 }
@@ -201,13 +217,22 @@ export default defineConfig(({ mode }) => {
     rollupOptions: {
       output: {
         manualChunks(id) {
+          /* Detail/lightbox/screen ship in the same Rollup chunk as GridView (home route) so mobile
+           * never hits a separate dynamic import that can 404 + return index.html → MIME errors. */
+
+          /* Keep detail UI components in the same chunk as the home route to prevent
+           * "Importing a module script failed" errors when opening detail cards on mobile.
+           * This ensures detail-plates, screen-plate, and GridView ship together atomically. */
           if (
+            id.includes('/src/app/components/detail-plates') ||
+            id.includes('/src/app/components/screen-plate') ||
             id.includes('/src/app/components/detail-card') ||
             id.includes('/src/app/components/lightbox') ||
-            id.includes('/src/app/components/screen-plate') ||
+            id.includes('/src/app/components/glass-card') ||
+            id.includes('/src/app/components/grid-view') ||
             id.includes('/src/app/components/mobile-detail-view')
           ) {
-            return 'atlas-overlays';
+            return 'atlas-detail-ui';
           }
 
           if (
@@ -241,7 +266,8 @@ export default defineConfig(({ mode }) => {
             return 'form-dnd';
           }
 
-          if (modulePath.startsWith('motion/')) return 'atlas-overlays';
+          /* Keep motion in vendor-misc so grid/detail animations do not depend on a separate
+           * chunk that can 404 → HTML → "text/html is not a valid JavaScript MIME type". */
           return 'vendor-misc';
         },
       },

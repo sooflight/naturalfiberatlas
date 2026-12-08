@@ -2,9 +2,10 @@
   "images": {
     "hemp": [
       "https://www.kalendarzrolnikow.pl/upload//image/v1/2020/01/image/konopie-uprawa.jpg",
-      "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621143/atlas/vogpa6d4qwg4wqpzcdrn.jpg",
-      "https://hempeyewear.com/cdn/shop/articles/69cfaa1c-5146-11e9-8617-6babbcfb60eb_image_hires_190614.jpg?v=1611830402",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1773617425/atlas/npyr2lsidpuffk7rnizi.jpg",
+      "https://hempeyewear.com/cdn/shop/articles/69cfaa1c-5146-11e9-8617-6babbcfb60eb_image_hires_190614.jpg?v=1611830402",
+      "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621142/atlas/vvxs1abhwudketjuogae.jpg",
+      "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621143/atlas/vogpa6d4qwg4wqpzcdrn.jpg",
       "https://www.hempbenchmarks.com/wp-content/uploads/2023/06/where-does-the-hemp-fiber-sector-stand-in-2023.jpg",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1773617761/atlas/kopx9umk0kiraorjmqkz.png",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1771619069/atlas/o5brgx3sqnnwbd7re1ic.jpg",
@@ -62,7 +63,6 @@
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621146/atlas/rau931nv0w2fdag0mcc1.jpg",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621145/atlas/mcxp4yrt2baymntp7pk3.jpg",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621140/atlas/a4ymrcyeediwse9yul2p.jpg",
-      "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621142/atlas/vvxs1abhwudketjuogae.jpg",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621141/atlas/wfxcvs8n6rmxbc12uvad.jpg",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621142/atlas/pvbnuncegb7esonqg5l4.jpg",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775621169/atlas/xnunirqwuxue5ndj2lqr.jpg",
@@ -1497,8 +1497,7 @@
     "dye": "https://res.cloudinary.com/dawxvzlte/image/upload/v1771619062/atlas/tqyjtstogvvwcapvdkqc.jpg",
     "leaf-fiber": "https://res.cloudinary.com/dawxvzlte/image/upload/v1771619144/atlas/i4zfb324ainaxf1sksmp.jpg",
     "baobab": "https://res.cloudinary.com/dawxvzlte/image/fetch/https%3A%2F%2Fi.pinimg.com%2F1200x%2Fa9%2Fed%2F58%2Fa9ed588b22c87de204e058f8d148fb36.jpg",
-    "plant-cellulose": "https://res.cloudinary.com/dawxvzlte/image/fetch/https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2Fcommons%2Ff%2Ffb%2FSnake_Plant_%2528Sansevieria_trifasciata_%2527Laurentii%2527%2529.jpg",
-    "mineral-regenerated": "https://res.cloudinary.com/dawxvzlte/image/fetch/https%3A%2F%2F2d73cea0.delivery.rocketcdn.me%2Fapp%2Fuploads%2F2022%2F09%2Fforest-greenery-viscose-630x474.jpg",
+    "mineral-regenerated": "https://res.cloudinary.com/dawxvzlte/image/upload/v1771619290/atlas/pjdkdgoxrrz5u2qwusdz.jpg",
     "bast-fibers": [
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1773617425/atlas/npyr2lsidpuffk7rnizi.jpg"
     ],
@@ -1867,8 +1866,10 @@
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775628788/atlas/cz9w1i3k437lfwgqqncf.jpg"
     ],
     "textile-portal-thumbnail": [
+      "https://res.cloudinary.com/dawxvzlte/image/upload/v1775626161/atlas/rerig6xkzm6fdvhhskvn.jpg",
       "https://res.cloudinary.com/dawxvzlte/image/upload/v1775626121/atlas/nophdmlmozh2rdhckch6.jpg"
-    ]
+    ],
+    "plant-cellulose": "https://res.cloudinary.com/dawxvzlte/image/upload/v1775802996/atlas/juhkqf8dukks0ytjdiqz.jpg"
   },
   "tags": {
     "fiber": [

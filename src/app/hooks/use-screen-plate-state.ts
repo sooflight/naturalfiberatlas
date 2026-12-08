@@ -14,10 +14,12 @@ export interface ScreenPlateInfo {
   plateType: PlateType;
   sourceRect: DOMRect;
   cellIndex: number;
-  /** When true, opened from MobileDetailView — use mobile plate list and sourceRect for exit morph */
+  /** When true, opened from MobileDetailView — same mobile plate list as narrow grid (cols ≤ 2). */
   fromMobileDetail?: boolean;
   /** Disambiguates multiple Quote slides when `cellIndex` alone is not unique (e.g. mobile). */
   quoteChunkSlot?: number;
+  /** Disambiguates multiple YouTube slides on the same layout cell. */
+  youtubeEmbedSlot?: number;
 }
 
 export interface ScreenPlateState {

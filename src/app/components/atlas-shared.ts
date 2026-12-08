@@ -109,7 +109,7 @@ export const ATLAS_GRID_LOADING_STYLE = {
 
 /** Profile tiles on the grid: container is the cell (`container-type: inline-size`). */
 export const ATLAS_GRID_PROFILE_PILL_FS = {
-  fontSize: "clamp(8px, 2.5cqi, 10px)",
+  fontSize: "clamp(10px, 2.5cqi, 10px)",
   fontWeight: 600 as const,
 };
 
@@ -180,7 +180,7 @@ function firstUrlFromUnknownEntry(entry: unknown): string | null {
 const THUMB_IDS: Record<string, string[]> = {
   fiber: ["hemp", "jute", "flax-linen"],
   textile: ["flax-linen", "organic-cotton", "merino"],
-  dye: ["silk", "hemp"],
+  dye: ["indigo", "madder", "cochineal"],
   plant: ["hemp", "jute", "banana"],
   animal: ["wool", "merino", "cashmere"],
   regen: ["lyocell", "viscose-rayon", "modal"],

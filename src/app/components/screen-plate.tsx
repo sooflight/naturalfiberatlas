@@ -116,6 +116,8 @@ interface ScreenPlateProps {
   initialCellIndex?: number;
   /** Disambiguates multiple Quote slides when `initialCellIndex` is shared (e.g. mobile). */
   initialQuoteChunkSlot?: number;
+  /** Disambiguates multiple YouTube embed slides for the same plate type. */
+  initialYoutubeEmbedSlot?: number;
   /** Ordered list of all navigable plates for this fiber (storytelling order) */
   plates: ScreenPlateEntry[];
   /** Bounding rect of the source grid cell — morph origin */
@@ -197,6 +199,7 @@ export function ScreenPlate({
   initialPlateType,
   initialCellIndex,
   initialQuoteChunkSlot,
+  initialYoutubeEmbedSlot,
   plates,
   sourceRect,
   getCellRect,
@@ -220,9 +223,11 @@ export function ScreenPlate({
 
   const initialIndex = useMemo(() => {
     const matchesSlotDisambiguators = (p: ScreenPlateEntry) => {
-      if (initialPlateType === "youtubeEmbed") return true;
       if (initialPlateType === "quote" && initialQuoteChunkSlot !== undefined) {
         return (p.quoteChunkSlot ?? 0) === initialQuoteChunkSlot;
+      }
+      if (initialPlateType === "youtubeEmbed" && initialYoutubeEmbedSlot !== undefined) {
+        return (p.youtubeEmbedSlot ?? 0) === initialYoutubeEmbedSlot;
       }
       return true;
     };
@@ -239,7 +244,7 @@ export function ScreenPlate({
       (p) => p.plateType === initialPlateType && matchesSlotDisambiguators(p),
     );
     return idx >= 0 ? idx : 0;
-  }, [plates, initialPlateType, initialCellIndex, initialQuoteChunkSlot]);
+  }, [plates, initialPlateType, initialCellIndex, initialQuoteChunkSlot, initialYoutubeEmbedSlot]);
 
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [entered, setEntered] = useState(false);
@@ -258,9 +263,12 @@ export function ScreenPlate({
 
   /* ── Track exit state ── */
   const isExitingRef = useRef(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       isExitingRef.current = true;
     };
   }, []);
@@ -305,7 +313,9 @@ export function ScreenPlate({
     if (scrollRafRef.current != null) cancelAnimationFrame(scrollRafRef.current);
     scrollRafRef.current = requestAnimationFrame(() => {
       scrollRafRef.current = null;
-      syncIndexFromScroll();
+      if (mountedRef.current) {
+        syncIndexFromScroll();
+      }
     });
   }, [syncIndexFromScroll]);
 
@@ -644,7 +654,7 @@ export function ScreenPlate({
     </motion.div>
   );
 
-  if (typeof document === "undefined") {
+  if (typeof document === "undefined" || !document.body) {
     return null;
   }
 
@@ -785,7 +795,7 @@ function InsightScreenPlate({ fiber, half }: { fiber: FiberProfile; half: 1 | 2 
 
           <div className={`flex items-center gap-[${sp.xs}] shrink-0`}>
             <div className={`w-[${sp.lg}] h-px bg-[${warmA}]/30 shrink-0`} />
-            <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(8px, 2.8cqi, 12px)" }}>
+            <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(10px, 2.8cqi, 12px)" }}>
               {fiber.name} &mdash; {half === 1 ? "Origins" : half === 2 ? "Depth" : "Context"}
             </span>
           </div>
@@ -808,14 +818,14 @@ function YouTubeScreenPlate({ fiber, slotIndex = 0 }: { fiber: FiberProfile; slo
           <Youtube size={10} className={`text-[${accent.neutral}]/90 shrink-0`} aria-hidden />
           <span
             className={`tracking-[0.18em] uppercase text-[${accent.neutral}] truncate`}
-            style={{ fontSize: "clamp(8px, 2.6cqi, 11px)", fontWeight: 500 }}
+            style={{ fontSize: "clamp(10px, 2.6cqi, 11px)", fontWeight: 500 }}
           >
             Video
           </span>
         </div>
         <span
           className={`text-[${warmA}]/40 uppercase tracking-[0.12em] shrink-0`}
-          style={{ fontSize: "clamp(7px, 2.2cqi, 9px)", fontWeight: 600 }}
+          style={{ fontSize: "clamp(10px, 2.2cqi, 10px)", fontWeight: 600 }}
         >
           YouTube
         </span>
@@ -870,7 +880,7 @@ function QuoteScreenPlate({ fiber, quoteChunkIndex = 0 }: { fiber: FiberProfile;
                 </div>
                 <div className={`flex items-center gap-[${sp.xs}] shrink-0`}>
                   <div className={`w-[${sp.lg}] h-px bg-[${warmA}]/30 shrink-0`} />
-                  <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(8px, 2.8cqi, 12px)" }}>
+                  <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(10px, 2.8cqi, 12px)" }}>
                     {q.attribution}
                   </span>
                 </div>
@@ -889,7 +899,7 @@ function QuoteScreenPlate({ fiber, quoteChunkIndex = 0 }: { fiber: FiberProfile;
               </div>
               <div className={`flex items-center gap-[${sp.xs}] shrink-0`}>
                 <div className={`w-[${sp.lg}] h-px bg-[${warmA}]/30 shrink-0`} />
-                <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(8px, 2.8cqi, 12px)" }}>
+                <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "clamp(10px, 2.8cqi, 12px)" }}>
                   {fiber.name}
                 </span>
               </div>
@@ -923,7 +933,7 @@ function TradeScreenPlate({ fiber }: { fiber: FiberProfile }) {
               { label: "Fiber Type", value: fiber.profilePills.fiberType },
             ].map((item) => (
               <div key={item.label} className={`p-[${sp.sm}] rounded-lg bg-white/[0.03] border border-white/[0.05]`}>
-                <span className={`tracking-[0.15em] uppercase ${T.tertiary} block mb-[clamp(1px,0.5cqi,3px)]`} style={{ fontSize: "clamp(8px, 2.5cqi, 10px)", fontWeight: 600 }}>{item.label}</span>
+                <span className={`tracking-[0.15em] uppercase ${T.tertiary} block mb-[clamp(1px,0.5cqi,3px)]`} style={{ fontSize: "clamp(10px, 2.5cqi, 10px)", fontWeight: 600 }}>{item.label}</span>
                 <span className={`${T.primary} capitalize`} style={{ fontSize: "clamp(10px, 3.2cqi, 14px)", fontWeight: 500 }}>{item.value}</span>
               </div>
             ))}
@@ -962,8 +972,8 @@ function AnatomyScreenPlate({ fiber }: { fiber: FiberProfile }) {
               { label: "Hand", value: fiber.profilePills.handFeel },
             ].map((item) => (
               <div key={item.label} className={`p-[${sp.sm}] rounded-lg bg-white/[0.03] border border-white/[0.05]`}>
-                <span className={`tracking-[0.15em] uppercase ${T.tertiary} block mb-[clamp(1px,0.5cqi,3px)]`} style={{ fontSize: "clamp(7px, 2.2cqi, 9px)", fontWeight: 600 }}>{item.label}</span>
-                <span className={`${T.primary} capitalize`} style={{ fontSize: "clamp(9px, 3cqi, 12px)", fontWeight: 500 }}>{item.value}</span>
+                <span className={`tracking-[0.15em] uppercase ${T.tertiary} block mb-[clamp(1px,0.5cqi,3px)]`} style={{ fontSize: "clamp(10px, 2.2cqi, 10px)", fontWeight: 600 }}>{item.label}</span>
+                <span className={`${T.primary} capitalize`} style={{ fontSize: "clamp(10px, 3cqi, 12px)", fontWeight: 500 }}>{item.value}</span>
               </div>
             ))}
           </div>
