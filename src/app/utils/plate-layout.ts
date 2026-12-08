@@ -383,6 +383,21 @@ const EMPTY_RESULT: PlateLayoutResult = {
    Core computation
    ══════════════════════════════════════════════════════════ */
 
+/**
+ * Two-column grids (phones) use a stacked layout: the selected card spans the full width
+ * in place, and plates fill the cells after it in reading order, two per row.
+ */
+export function isStackedPlateLayout(cols: number): boolean {
+  return cols === 2;
+}
+
+/**
+ * Reading order for stacked layouts: identity and properties first, then the first gallery
+ * sheet for a visual break, then the rest of the storytelling arc, more gallery, and See also
+ * last (the same arc as `PLATE_ZONE_PREFS`).
+ */
+const STACKED_FIRST_PLATES: PlateType[] = ["about", "properties"];
+
 export function computePlateLayout(
   selectedId: string | null,
   filtered: FiberIndexEntry[],
@@ -431,6 +446,34 @@ export function computePlateLayout(
   const requiredPoolSize =
     availablePlates.length + (hasSeeAlso ? 1 : 0) + galleryQueue.length;
 
+  if (isStackedPlateLayout(cols)) {
+    /* Stacked: cells right after the hero, in order (virtual cells continue past the end). */
+    const order: Array<{ plate: PlateType; gallery?: GalleryCardDescriptor }> = [];
+    const named = availablePlates.map(([pt]) => pt);
+    for (const pt of STACKED_FIRST_PLATES) {
+      if (named.includes(pt)) order.push({ plate: pt });
+    }
+    if (galleryQueue[0]) order.push({ plate: "contactSheet", gallery: galleryQueue[0] });
+    for (const pt of named) {
+      if (!STACKED_FIRST_PLATES.includes(pt)) order.push({ plate: pt });
+    }
+    for (const g of galleryQueue.slice(1)) order.push({ plate: "contactSheet", gallery: g });
+    if (hasSeeAlso) order.push({ plate: "seeAlso" });
+
+    let nextYoutubeSlot = 0;
+    let nextQuoteChunkSlot = 0;
+    order.forEach((entry, i) => {
+      const cellIdx = selectedIndex + 1 + i;
+      assignments.set(cellIdx, entry.plate);
+      consumed.add(cellIdx);
+      if (entry.gallery) {
+        galleryImages.set(cellIdx, entry.gallery.images);
+        galleryStartIndex.set(cellIdx, entry.gallery.startIndex);
+      }
+      if (entry.plate === "youtubeEmbed") youtubeEmbedSlotByCell.set(cellIdx, nextYoutubeSlot++);
+      if (entry.plate === "quote") quoteChunkSlotByCell.set(cellIdx, nextQuoteChunkSlot++);
+    });
+  } else {
   /* ── Step 1: Build pool in row-major order (fill each row L→R before the next) ──
      Eligible real cells: same row as hero or below, plus one row above (selRow−1),
      excluding the hero. Virtual indices continue in index order when more slots
@@ -562,6 +605,7 @@ export function computePlateLayout(
   if (reservedSeeAlsoCell !== null) {
     assignments.set(reservedSeeAlsoCell, "seeAlso");
     consumed.add(reservedSeeAlsoCell);
+  }
   }
 
   /* ── Step 3d: Directional exit offsets ── */

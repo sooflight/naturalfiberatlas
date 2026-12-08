@@ -38,6 +38,7 @@ import { smoothScrollToIfNeeded } from "../utils/smooth-scroll";
 import {
   chunkGalleryForContactSheets,
   computePlateLayout,
+  isStackedPlateLayout,
   DETAIL_FADE, EXHALE_EASE,
   type CellVisibility,
 } from "../utils/plate-layout";
@@ -704,6 +705,47 @@ export function GridView({
     return Array.from({ length: n }, (_, i) => i);
   }, [filtered.length, plateAssignments, isDetailMode, exhaleVirtualTail]);
 
+  /* ── Phones (two columns): the selected card spans both columns in place and plates
+     stack below it (see isStackedPlateLayout). ── */
+  const stackedHeroIndex =
+    isDetailMode && isStackedPlateLayout(cols) ? filtered.findIndex((f) => f.id === selectedId) : -1;
+  const stackedHeroId = stackedHeroIndex >= 0 ? selectedId : null;
+
+  /* FLIP: the card's rect just before it grows (or shrinks back), captured by the handler that
+     opens or closes it; the layout effect below animates from there to the new rect. */
+  const stackedFlipRef = useRef<{ id: string; rect: DOMRect } | null>(null);
+  const captureStackedFlip = useCallback(
+    (id: string | null) => {
+      if (!id || !isStackedPlateLayout(cols) || prefersReducedMotion) return;
+      const el = cellRefs.current.get(id);
+      if (el) stackedFlipRef.current = { id, rect: el.getBoundingClientRect() };
+    },
+    [cols, prefersReducedMotion],
+  );
+  const lastStackedHeroIdRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const changedId = stackedHeroId ?? lastStackedHeroIdRef.current;
+    lastStackedHeroIdRef.current = stackedHeroId;
+    const flip = stackedFlipRef.current;
+    stackedFlipRef.current = null;
+    if (!flip || !changedId || flip.id !== changedId) return;
+    const el = cellRefs.current.get(flip.id);
+    if (!el || typeof el.animate !== "function") return;
+    const next = el.getBoundingClientRect();
+    if (next.width <= 0 || next.height <= 0) return;
+    const scale = flip.rect.width / next.width;
+    const dx = flip.rect.left - next.left;
+    const dy = flip.rect.top - next.top;
+    if (Math.abs(scale - 1) < 0.01 && Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.animate(
+      [
+        { transformOrigin: "top left", transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+        { transformOrigin: "top left", transform: "translate(0px, 0px) scale(1)" },
+      ],
+      { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+  }, [stackedHeroId]);
+
   /* Keep selectedIdRef in sync */
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -834,6 +876,7 @@ export function GridView({
         },
       );
       // #endregion
+      captureStackedFlip(fiberId);
       setSelectedId((prev) => {
         if (prev === fiberId) {
           skipScrollRestoreRef.current = true;
@@ -842,7 +885,7 @@ export function GridView({
         return fiberId;
       });
     },
-    [adminMode, cols, deferredSearch, filtered, setEditingFiberId]
+    [adminMode, captureStackedFlip, cols, deferredSearch, filtered, setEditingFiberId]
   );
 
   useEffect(() => {
@@ -925,13 +968,14 @@ export function GridView({
   const handleClose = useCallback(() => {
     const returnId = selectedIdRef.current;
     if (returnId) pendingFocusFiberIdRef.current = returnId;
+    captureStackedFlip(returnId);
     if (pushedDetailRef.current) {
       history.back(); // popstate handler will clear selectedId; keep scroll restore on leave
     } else {
       skipScrollRestoreRef.current = true;
       setSelectedId(null);
     }
-  }, []);
+  }, [captureStackedFlip]);
 
   /* ── Ambient color temperature ── */
   const imageAnalysis = useImageAnalysis(pipeline.transform(selectedFiber?.image, "hueProbe"));
@@ -1405,8 +1449,16 @@ export function GridView({
               const mergedGalleryUrls = mergedGallery.map((entry) => entry.url);
               const profileHeroImage = pickPreferredProfileHeroImage(primaryGallery, mergedGallery, fiber?.image);
 
-              const colIndex = index % cols;
-              const colOffset = gridColumnStaggerPx(colIndex, cols, prefersReducedMotion);
+              /* Stacked (phones): the hero spans both columns with no stagger; cells after it
+                 restart at the left column, so their column comes from their distance to it. */
+              const isStackedHero = stackedHeroIndex >= 0 && index === stackedHeroIndex;
+              const colIndex =
+                stackedHeroIndex >= 0 && index > stackedHeroIndex
+                  ? (index - stackedHeroIndex - 1) % cols
+                  : index % cols;
+              const colOffset = isStackedHero
+                ? 0
+                : gridColumnStaggerPx(colIndex, cols, prefersReducedMotion);
 
               const getCellEl = () => indexRefs.current.get(index) ?? (fiber ? cellRefs.current.get(fiber.id) : null);
               const cellRect = getCellEl()?.getBoundingClientRect();
@@ -1426,6 +1478,7 @@ export function GridView({
                   key={isVirtual ? `virtual-${index}` : fiber.id}
                   className="relative grid-cell aspect-[3/4]"
                   style={{
+                    ...(isStackedHero ? { gridColumn: "1 / -1" } : null),
                     containerType: "inline-size",
                     ["--col" as any]: colIndex,
                     ["--stagger-index" as any]: Math.min(index, 12),

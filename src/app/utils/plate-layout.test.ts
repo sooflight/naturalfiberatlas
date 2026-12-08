@@ -5,6 +5,7 @@ import {
   computePlateLayout,
   classifyZone,
   CONTACT_SHEET_MAX_IMAGES_PER_CARD,
+  isStackedPlateLayout,
 } from "./plate-layout";
 import { fiberIndex } from "../data/atlas-data";
 import { getGalleryImages } from "../data/atlas-data";
@@ -232,5 +233,34 @@ describe("classifyZone", () => {
 
   it("classifies below when same column, row greater", () => {
     expect(classifyZone(4, 0, 4)).toBe("below");
+  });
+});
+
+describe("stacked layout (two-column phones)", () => {
+  it("is used for two columns only", () => {
+    expect(isStackedPlateLayout(2)).toBe(true);
+    expect(isStackedPlateLayout(3)).toBe(false);
+    expect(isStackedPlateLayout(1)).toBe(false);
+  });
+
+  it("puts every plate in consecutive cells after the hero, identity first and See also last", () => {
+    const entries = fiberIndex.slice(0, 12);
+    const heroIndex = 3;
+    const hero = entries[heroIndex].id;
+    const result = computePlateLayout(hero, entries, 2, { ratios: new Map() });
+    const cells = [...result.plateAssignments.keys()].sort((a, b) => a - b);
+    expect(cells.length).toBeGreaterThan(2);
+    expect(cells[0]).toBe(heroIndex + 1);
+    expect(cells).toEqual(cells.map((_, i) => heroIndex + 1 + i));
+    expect(result.plateAssignments.get(heroIndex + 1)).toBe("about");
+    const last = result.plateAssignments.get(cells[cells.length - 1]);
+    const profile = dataSource.getFiberById(hero);
+    if ((profile?.seeAlso ?? []).length > 0) expect(last).toBe("seeAlso");
+  });
+
+  it("keeps plates beside and above the hero on wider grids", () => {
+    const entries = fiberIndex.slice(0, 24);
+    const result = computePlateLayout(entries[9].id, entries, 4, { ratios: new Map() });
+    expect([...result.plateAssignments.keys()].some((i) => i < 9)).toBe(true);
   });
 });

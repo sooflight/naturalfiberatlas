@@ -143,6 +143,7 @@ vi.mock("../utils/plate-layout", () => ({
   EXHALE_MAX_STAGGER: 0.09,
   EXHALE_EASE: "easeOut",
   computePlateLayout: vi.fn(() => defaultPlateLayoutResult()),
+  isStackedPlateLayout: (cols: number) => cols === 2,
 }));
 
 vi.mock("../context/image-pipeline", () => ({
