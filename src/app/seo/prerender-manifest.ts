@@ -6,6 +6,7 @@
  */
 
 import { dataSource } from "../data/data-provider";
+import { getProfileSources, type ProfileSource } from "../data/profile-sources";
 import { isPublicBrowseCatalogProfileId } from "../data/public-catalog-gate";
 import { CANONICAL_FIBER_ID_REDIRECTS } from "../data/fiber-id-redirects";
 import {
@@ -42,6 +43,7 @@ export interface PrerenderProfile {
   care: PrerenderFact[];
   worldNames: string[];
   related: Array<{ id: string; name: string }>;
+  sources: ProfileSource[];
 }
 
 export interface PrerenderManifest {
@@ -131,6 +133,7 @@ export function buildPrerenderManifest(): PrerenderManifest {
           ])
         : [],
       worldNames: (worldNames[f.id] ?? []).filter((n) => typeof n === "string" && n.trim() !== ""),
+      sources: getProfileSources(f.id),
       related: (f.seeAlso ?? [])
         .map((s) => byId.get(s.id))
         .filter((r): r is NonNullable<typeof r> => !!r)

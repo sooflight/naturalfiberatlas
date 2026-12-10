@@ -1,6 +1,7 @@
 import { type FiberProfile, type PlateType, worldNames } from "../data/atlas-data";
 import { fibers as bundledFibers } from "../data/fibers";
 import { dataSource } from "../data/data-provider";
+import { getProfileSources } from "../data/profile-sources";
 import { quoteDetailCardCountForFiber } from "../utils/plate-layout";
 import { getValidYoutubeEmbedEntries, hasAnyValidYoutubeEmbed } from "../utils/youtube-embed-urls";
 
@@ -35,6 +36,7 @@ const MOBILE_PLATE_ORDER: PlateType[] = [
   "worldNames",
   "process",
   "care",
+  "sources",
   "seeAlso",
 ];
 
@@ -57,6 +59,8 @@ function isPlateAvailable(
       return !!anatomyData[fiber.id];
     case "care":
       return !!careData[fiber.id];
+    case "sources":
+      return getProfileSources(fiber.id).length > 0;
     case "quote":
       return (quoteData[fiber.id] ?? []).length > 0;
     case "youtubeEmbed":

@@ -33,11 +33,13 @@ import {
   Lightbulb,
   Youtube,
   ExternalLink,
+  BookOpen,
 } from "lucide-react";
 import { getValidYoutubeEmbedEntries } from "../utils/youtube-embed-urls";
 import { YouTubeEmbedFrame } from "./youtube-embed-frame";
 import { insightExcerptFromAboutPart } from "./insight-excerpt";
 import { TeaserCue, TeaserText, teaserSentences, usePlateTeaser } from "./plate-teaser";
+import { getProfileSources } from "../data/profile-sources";
 
 /* ─── Shared primitives ─── */
 import {
@@ -968,6 +970,48 @@ export function CarePlate({ fiber }: { fiber: FiberProfile }) {
         <div className="min-h-full flex flex-col justify-center">
           <StackedDataRows rows={allRows} accentHex={coolA} layout="flow" wrapValues />
         </div>
+      </DetailScrollRegion>
+    </div>
+  );
+}
+
+/* ═══ Sources (references behind the profile text) ═══ */
+export function SourcesPlate({ fiber }: { fiber: FiberProfile }) {
+  const sources = getProfileSources(fiber.id);
+  if (sources.length === 0) return null;
+  const shown = sources.slice(0, 4);
+  const more = sources.length - shown.length;
+  return (
+    <div className={`h-full flex flex-col min-h-0 ${pad}`}>
+      <SectionLabel icon={BookOpen}>Sources</SectionLabel>
+      <DetailScrollRegion wrapperClassName="flex-1 min-h-0">
+        <ol className={`min-h-full flex flex-col justify-center gap-[${sp.sm}] list-none m-0 p-0`}>
+          {shown.map((s, i) => (
+            <li key={`${i}-${s.title}`} className="flex gap-[clamp(6px,2cqi,10px)] min-w-0">
+              <span className={`${T.muted} shrink-0 tabular-nums`} style={{ fontSize: "clamp(10px, 2.6cqi, 12px)", fontWeight: 600 }}>
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex flex-col">
+                <span
+                  className={`${T.primary} [overflow-wrap:anywhere]`}
+                  style={{ fontSize: "clamp(11px, 3cqi, 14px)", lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+                >
+                  {s.title}
+                </span>
+                {(s.publisher || s.year) && (
+                  <span className={`${T.tertiary} truncate`} style={{ fontSize: "clamp(10px, 2.4cqi, 12px)" }}>
+                    {[s.publisher, s.year].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+          {more > 0 && (
+            <li className={`${T.muted} uppercase tracking-[0.12em]`} style={{ fontSize: "clamp(10px, 2.2cqi, 11px)" }}>
+              +{more} more
+            </li>
+          )}
+        </ol>
       </DetailScrollRegion>
     </div>
   );

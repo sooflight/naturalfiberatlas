@@ -58,6 +58,7 @@ export type PlateType =
   | "process"
   | "anatomy"
   | "care"
+  | "sources"
   | "contactSheet"
   | "youtubeEmbed";
 
@@ -1870,6 +1871,7 @@ export const namedPlates: PlateType[] = [
   "process",
   "anatomy",
   "care",
+  "sources",
   "seeAlso",
 ];
 
