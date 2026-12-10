@@ -37,6 +37,7 @@ import {
 import { getValidYoutubeEmbedEntries } from "../utils/youtube-embed-urls";
 import { YouTubeEmbedFrame } from "./youtube-embed-frame";
 import { insightExcerptFromAboutPart } from "./insight-excerpt";
+import { TeaserCue, TeaserText, teaserSentences, usePlateTeaser } from "./plate-teaser";
 
 /* ─── Shared primitives ─── */
 import {
@@ -128,6 +129,23 @@ function RatingRow({ icon: Icon, label, value, max = 5, iconColor }: { icon: Rea
 
 /* ═══ 1 ─ IDENTITY (Editorial — warm accent; plate key remains `about`) ═══ */
 export function AboutPlate({ fiber }: { fiber: FiberProfile }) {
+  const teaser = usePlateTeaser();
+  if (teaser) {
+    return (
+      <div className="h-full flex flex-col min-h-0" style={{ padding: "clamp(14px, 8cqi, 22px)" }}>
+        <SectionLabel icon={Layers}>Identity</SectionLabel>
+        <div className={`w-[${sp.xl}] h-px bg-[${warmA}]/50 mb-[${sp.md}] shrink-0`} />
+        <TeaserText
+          lang="en"
+          className="antialiased [text-wrap:pretty]"
+          style={{ fontSize: "14px", lineHeight: 1.55, fontWeight: 450, color: "rgba(255, 255, 255, 0.9)" }}
+        >
+          {teaserSentences(fiber.about, 2)}
+        </TeaserText>
+        <TeaserCue />
+      </div>
+    );
+  }
   return (
     <div
       className="h-full flex flex-col min-h-0"
@@ -205,6 +223,7 @@ export function PropertiesPlate({ fiber }: { fiber: FiberProfile }) {
 
 /* ═══ 1b ─ INSIGHT (Editorial — warm accent) ═══ */
 export function InsightPlate({ fiber, half }: { fiber: FiberProfile; half: 1 | 2 | 3 }) {
+  const teaser = usePlateTeaser();
   const insightKey = `insight${half}` as "insight1" | "insight2" | "insight3";
   const explicitInsight = fiber[insightKey];
 
@@ -217,6 +236,18 @@ export function InsightPlate({ fiber, half }: { fiber: FiberProfile; half: 1 | 2
     explicitInsight.content
   ) {
     const { title, content } = explicitInsight;
+    if (teaser) {
+      return (
+        <div className={`h-full flex flex-col min-h-0 ${pad}`}>
+          <SectionLabel icon={Lightbulb}>{title}</SectionLabel>
+          <div className={`w-[${sp.xl}] h-px bg-[${warmA}]/50 mb-[${sp.md}] shrink-0`} />
+          <TeaserText className={`${T.secondary} antialiased [text-wrap:pretty]`} style={{ fontSize: "14px", lineHeight: 1.55 }}>
+            {teaserSentences(content, 2)}
+          </TeaserText>
+          <TeaserCue />
+        </div>
+      );
+    }
     return (
       <div className={`h-full flex flex-col min-h-0 ${pad}`}>
         <SectionLabel icon={Lightbulb}>{title}</SectionLabel>
@@ -237,6 +268,28 @@ export function InsightPlate({ fiber, half }: { fiber: FiberProfile; half: 1 | 2
   if (!segment) return null;
   const text = insightExcerptFromAboutPart(segment, half);
   if (!text) return null;
+
+  if (teaser) {
+    return (
+      <div className={`h-full flex flex-col min-h-0 ${pad}`}>
+        <div className="relative flex-1 min-h-0 flex flex-col justify-center">
+          <div aria-hidden="true" className={`absolute inset-y-0 left-0 border-l-[1.667px] border-[${warmA}]/40 pointer-events-none`} />
+          <TeaserText
+            className={`${T.primary}`}
+            style={{ fontSize: "15px", lineHeight: 1.5, fontFamily: "'Pica', serif", letterSpacing: "0.04em", paddingLeft: sp.md }}
+          >
+            {text}
+          </TeaserText>
+        </div>
+        <div className={`flex items-center justify-between gap-[${sp.xs}] pt-[${sp.sm}]`}>
+          <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em]`} style={{ fontSize: "10px" }}>
+            {half === 1 ? "Origins" : half === 2 ? "Depth" : "Context"}
+          </span>
+          <TeaserCue />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`h-full flex flex-col min-h-0 ${pad}`}>
@@ -367,6 +420,30 @@ function QuotePlatePullFromAbout({ fiber, pullQuote }: { fiber: FiberProfile; pu
 }
 
 function QuotePlateCurated({ visibleQuotes }: { visibleQuotes: QuoteEntry[] }) {
+  const teaser = usePlateTeaser();
+  if (teaser && visibleQuotes[0]) {
+    const q = visibleQuotes[0];
+    return (
+      <div className={`h-full flex flex-col min-h-0 ${pad}`}>
+        <span className={`text-[${warmA}]/20 shrink-0`} style={{ fontSize: "28px", fontFamily: "'PICA', 'Pica', serif", lineHeight: 0.7 }}>&ldquo;</span>
+        <div className="relative flex-1 min-h-0 flex flex-col justify-center">
+          <div aria-hidden="true" className={`absolute inset-y-0 left-0 border-l-[1.667px] border-[${warmA}]/40 pointer-events-none`} />
+          <TeaserText
+            className={`${T.primary}`}
+            style={{ fontSize: "15px", lineHeight: 1.5, fontFamily: "'Pica', serif", letterSpacing: "0.04em", paddingLeft: sp.sm }}
+          >
+            {q.text}
+          </TeaserText>
+        </div>
+        <div className={`flex items-end justify-between gap-[${sp.xs}] pt-[${sp.sm}]`}>
+          <span className={`text-[${warmA}]/60 uppercase tracking-[0.15em] min-w-0 truncate`} style={{ fontSize: "10px" }}>
+            {q.attribution}
+          </span>
+          <TeaserCue label={visibleQuotes.length > 1 ? `+${visibleQuotes.length - 1}` : "Read"} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={`h-full flex flex-col min-h-0 ${pad}`}>
       <span className={`text-[${warmA}]/20 shrink-0`} style={{ fontSize: "clamp(18px, 8cqi, 36px)", fontFamily: "'PICA', 'Pica', serif", lineHeight: 0.7 }}>&ldquo;</span>

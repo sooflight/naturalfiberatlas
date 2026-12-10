@@ -50,6 +50,7 @@ import { getDetailSlotClassSuffix, computeDetailGridRenderPlan } from "../utils/
 import { isCloudinaryUploadDeliveryUrl } from "../utils/admin/imageUrl";
 import { buildProfileSearchDoc, scoreProfileSearch } from "../utils/profile-search";
 import { pickPreferredProfileHeroImage, resolveProfileHeroImage } from "../utils/profile-hero-image";
+import { PlateTeaserContext } from "./plate-teaser";
 import { getAvailablePlates } from "./plate-availability";
 import { DetailCard } from "./detail-card";
 import { Lightbox } from "./lightbox";
@@ -1405,6 +1406,7 @@ export function GridView({
           className={`min-w-0 shrink-0 w-full ${cols === 5 ? `mx-auto ${ATLAS_GRID_5COL_MAX_WIDTH_CLASS}` : ""}`}
           style={{ marginBottom: `calc(3 * ${columnGap} + ${gridVisualBottomClearancePx}px)` }}
         >
+        <PlateTeaserContext.Provider value={stackedHeroIndex >= 0}>
         <div
           className={`atlas-grid grid ${isMobile ? 'gap-3.5' : 'gap-2.5 sm:gap-3'}`}
           style={{
@@ -1644,6 +1646,7 @@ export function GridView({
               );
             })}
         </div>
+        </PlateTeaserContext.Provider>
 
         {filtered.length === 0 && (
           <div className="flex h-64 items-center justify-center">
