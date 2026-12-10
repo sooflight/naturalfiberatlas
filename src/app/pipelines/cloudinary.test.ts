@@ -100,3 +100,24 @@ describe("CloudinaryPipeline", () => {
     expect(pipeline.transform(src, "unknown-preset")).toBe(src);
   });
 });
+
+describe("stored transform segments", () => {
+  const cloudinaryPipeline = new CloudinaryPipeline();
+  const crop =
+    "https://res.cloudinary.com/dawxvzlte/image/upload/c_crop,w_680,h_403,x_0,y_89/v1771619104/atlas/ximcswutj743kuvcxizg.jpg";
+
+  it("applies the preset after a stored crop (crop first, then resize)", () => {
+    expect(cloudinaryPipeline.transform(crop, "lqip")).toBe(
+      "https://res.cloudinary.com/dawxvzlte/image/upload/c_crop,w_680,h_403,x_0,y_89/w_60,h_80,c_fill,f_auto,q_20/v1771619104/atlas/ximcswutj743kuvcxizg.jpg",
+    );
+  });
+
+  it("is idempotent and leaves folder names alone", () => {
+    const once = cloudinaryPipeline.transform(crop, "grid");
+    expect(cloudinaryPipeline.transform(once, "grid")).toBe(once);
+    expect(
+      cloudinaryPipeline.transform("https://res.cloudinary.com/dawxvzlte/image/upload/atlas/x_y.jpg", "grid"),
+    ).toBe("https://res.cloudinary.com/dawxvzlte/image/upload/w_320,h_427,c_fill,f_auto,q_auto/atlas/x_y.jpg");
+  });
+});
+

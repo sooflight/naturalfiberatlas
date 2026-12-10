@@ -1043,14 +1043,29 @@ export function GridView({
 
   /* Path + hash + scroll tracking on selection/category changes */
   const prevHashSelRef = useRef<string | null>(null);
+  const prevSyncPathRef = useRef<string>(location.pathname);
   useEffect(() => {
+    const pathname = location.pathname;
+    const leftFiberRoute =
+      prevSyncPathRef.current.startsWith(FIBER_PATH_PREFIX)
+      && !pathname.startsWith(FIBER_PATH_PREFIX);
+    prevSyncPathRef.current = pathname;
+
+    /* Browser/phone Back (or Forward) moved off /fiber/:id while a profile is still selected:
+       close it. Never write the selection into the browse hash here — the popstate handler
+       reads that hash and would reopen the profile (URL says home, profile stays open). */
+    if (leftFiberRoute && selectedId !== null) {
+      pushedDetailRef.current = false;
+      setSelectedId(null);
+      return;
+    }
+
     /* Skip if this render was triggered by popstate — URL is already correct */
     if (popstateNavigating.current) {
       prevHashSelRef.current = selectedId;
       return;
     }
 
-    const pathname = location.pathname;
     const pathQs = `${location.pathname}${location.search}`;
 
     const entering = prevHashSelRef.current === null && selectedId !== null;

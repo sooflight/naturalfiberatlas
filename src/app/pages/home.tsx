@@ -76,7 +76,11 @@ export function HomeAtlasLayout() {
           setDebouncedPreviewNodeId(null);
           setActiveNodeId(null);
           setNavInteractionEpoch((e) => e + 1);
-          if (window.history.length > 1) {
+          /* Only step back when the previous entry is inside the Atlas. history.length also counts
+             the page the visitor came from (e.g. a search result), so a deep-linked visitor would be
+             sent off the site. React Router stores the in-app entry index as history.state.idx. */
+          const inAppIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+          if (inAppIndex > 0) {
             navigate(-1);
             return;
           }

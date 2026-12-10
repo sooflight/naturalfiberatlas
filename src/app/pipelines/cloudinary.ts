@@ -25,6 +25,9 @@ const FETCH_SEGMENT = "/image/fetch/";
 
 const DEFAULT_CLOUD_NAME = "dawxvzlte";
 
+/** One Cloudinary transformation segment, e.g. `c_crop,x_0,y_89,w_680,h_403` (not a `v123` version or public id). */
+const TRANSFORM_SEGMENT = /^[a-z]{1,3}_[^/,]+(,[a-z]{1,3}_[^/,]+)*$/;
+
 const PRESET_TRANSFORMS: Record<GlassAtlasPreset, string> = {
   grid:         "w_320,h_427,c_fill,f_auto,q_auto",
   glow:         "w_24,h_32,c_fill,f_auto,q_10",
@@ -150,9 +153,17 @@ export class CloudinaryPipeline implements ImageTransformPipeline {
       const before = src.slice(0, insertPoint);
       const after = src.slice(insertPoint);
 
-      if (after.startsWith(`${transforms}/`)) return src;
-
-      return `${before}${transforms}/${after}`;
+      /* Stored URLs can carry their own transform segments (e.g. a curated `c_crop,x_…`).
+         Cloudinary applies segments left to right, so the preset must come AFTER them:
+         crop the original first, then resize. Putting the preset first resized the image
+         and then cropped it with full-size coordinates (wrong framing, or 400 errors). */
+      const segments = after.split("/");
+      let stored = 0;
+      while (stored < segments.length - 1 && TRANSFORM_SEGMENT.test(segments[stored])) stored += 1;
+      if (segments.slice(0, stored).includes(transforms)) return src;
+      const head = segments.slice(0, stored);
+      const tail = segments.slice(stored);
+      return `${before}${[...head, transforms, ...tail].join("/")}`;
     }
 
     if (
