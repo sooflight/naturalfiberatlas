@@ -384,8 +384,8 @@ const EMPTY_RESULT: PlateLayoutResult = {
    ══════════════════════════════════════════════════════════ */
 
 /**
- * Two-column grids (phones) use a stacked layout: the selected card spans the full width
- * in place, and plates fill the cells after it in reading order, two per row.
+ * Two-column grids (phones) use a stacked layout: the selected card keeps its size and place,
+ * and plates fill the cells after it in reading order, two per row.
  */
 export function isStackedPlateLayout(cols: number): boolean {
   return cols === 2;
