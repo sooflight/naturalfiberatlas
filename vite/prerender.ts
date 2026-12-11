@@ -105,6 +105,19 @@ function profileBody(p: PrerenderProfile, siteName: string): string {
         .join('')}</ul>`,
     )
   }
+  if (p.sources?.length) {
+    parts.push(
+      `<h2>Sources</h2><ol>${p.sources
+        .map((s) => {
+          const tail = [s.publisher, s.year].filter(Boolean).join(', ')
+          const title = s.url
+            ? `<a href="${esc(s.url)}" rel="noopener">${esc(s.title)}</a>`
+            : esc(s.title)
+          return `<li>${title}${tail ? ` — ${esc(tail)}` : ''}</li>`
+        })
+        .join('')}</ol>`,
+    )
+  }
   parts.push(`<h2>Atlas</h2><p><a href="/">Browse all profiles</a> · <a href="/about">About the Atlas</a></p>`)
   return `<main class="nfa-static">${parts.join('')}</main>`
 }
@@ -293,6 +306,17 @@ export async function prerenderSite(root: string, env: Record<string, string>): 
                 mainEntityOfPage: url,
                 isPartOf: site,
                 publisher: { '@type': 'Organization', name: m.siteName, url: `${origin}/` },
+                ...(p.sources?.length
+                  ? {
+                      citation: p.sources.map((s) => ({
+                        '@type': 'CreativeWork',
+                        name: s.title,
+                        ...(s.publisher ? { publisher: s.publisher } : {}),
+                        ...(s.year ? { datePublished: s.year } : {}),
+                        ...(s.url ? { url: s.url } : {}),
+                      })),
+                    }
+                  : {}),
               },
               {
                 '@type': 'BreadcrumbList',

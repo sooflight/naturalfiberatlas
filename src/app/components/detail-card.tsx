@@ -13,6 +13,7 @@ import {
   ProcessPlate,
   AnatomyPlate,
   CarePlate,
+  SourcesPlate,
   YouTubeEmbedPlate,
 } from "./detail-plates";
 import { GlassCard } from "./glass-card";
@@ -114,6 +115,8 @@ export function DetailCard({
         return <AnatomyPlate fiber={fiber} />;
       case "care":
         return <CarePlate fiber={fiber} />;
+      case "sources":
+        return <SourcesPlate fiber={fiber} />;
       case "seeAlso":
         return <SeeAlsoPlate fiber={fiber} onSelect={onSelectFiber} />;
       case "quote":

@@ -34,6 +34,7 @@ import {
   ContactSheetPlate,
   getProfilePropertyBoxItems,
   getSupplementalProfileTags,
+  SourcesPlate,
 } from "./detail-plates";
 import { GlassCard } from "./glass-card";
 import {
@@ -58,8 +59,10 @@ import {
   ExternalLink,
   Lightbulb,
   X,
+  BookOpen,
 } from "lucide-react";
 import { getValidYoutubeEmbedEntries } from "../utils/youtube-embed-urls";
+import { getProfileSources } from "../data/profile-sources";
 import { YouTubeEmbedFrame } from "./youtube-embed-frame";
 import { insightExcerptFromAboutPart } from "./insight-excerpt";
 import { useImagePipeline } from "../context/image-pipeline";
@@ -524,6 +527,7 @@ export function ScreenPlate({
       case "process": return <ProcessScreenPlate fiber={fiber} />;
       case "anatomy": return <AnatomyScreenPlate fiber={fiber} />;
       case "care": return <CareScreenPlate fiber={fiber} />;
+      case "sources": return <SourcesScreenPlate fiber={fiber} />;
       case "seeAlso": return <SeeAlsoPlate fiber={fiber} onSelect={onSelectFiber} />;
       case "contactSheet": {
         const slotImages =
@@ -1003,6 +1007,53 @@ function CareScreenPlate({ fiber }: { fiber: FiberProfile }) {
         <div className={`min-h-full flex flex-col justify-center gap-[${sp.md}] pb-[${sp.sm}]`}>
           <StackedDataRowsExpanded rows={rows} accentHex={coolA} />
         </div>
+      </DetailScrollRegion>
+    </div>
+  );
+}
+
+/* ── SOURCES (full list with links) ── */
+function SourcesScreenPlate({ fiber }: { fiber: FiberProfile }) {
+  const sources = getProfileSources(fiber.id);
+  if (sources.length === 0) return <SourcesPlate fiber={fiber} />;
+  return (
+    <div className={`h-full flex flex-col min-h-0 ${pad}`}>
+      <SectionLabel icon={BookOpen}>Sources</SectionLabel>
+      <div className={`w-[${sp.xl}] h-px bg-[${warmA}]/50 mb-[${sp.sm}] shrink-0`} />
+      <DetailScrollRegion wrapperClassName="flex-1 min-h-0">
+        <ol className={`min-h-full flex flex-col justify-center gap-[${sp.md}] pb-[${sp.sm}] list-none m-0 p-0`}>
+          {sources.map((s, i) => (
+            <li key={`${i}-${s.title}`} className="flex gap-[clamp(8px,3cqi,16px)] min-w-0">
+              <span className={`${T.muted} shrink-0 tabular-nums`} style={{ fontSize: "clamp(11px, 3cqi, 15px)", fontWeight: 600 }}>
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex flex-col gap-[2px]">
+                {s.url ? (
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className={`${T.primary} underline decoration-white/25 underline-offset-2 hover:decoration-white/70 [overflow-wrap:anywhere]`}
+                    style={{ fontSize: "clamp(12px, 3.6cqi, 17px)", lineHeight: 1.4 }}
+                  >
+                    {s.title}
+                    <ExternalLink size={11} className="inline ml-1 align-[-1px] opacity-60" aria-hidden />
+                  </a>
+                ) : (
+                  <span className={`${T.primary} [overflow-wrap:anywhere]`} style={{ fontSize: "clamp(12px, 3.6cqi, 17px)", lineHeight: 1.4 }}>
+                    {s.title}
+                  </span>
+                )}
+                {(s.publisher || s.year) && (
+                  <span className={T.tertiary} style={{ fontSize: "clamp(11px, 2.8cqi, 13px)" }}>
+                    {[s.publisher, s.year].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
       </DetailScrollRegion>
     </div>
   );

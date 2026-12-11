@@ -75,6 +75,7 @@ const PLATE_META: Record<PlateType, {
   process: { label: "Process", icon: Layers, color: "text-blue-300/60", editorSection: "Process Steps" },
   anatomy: { label: "Anatomy", icon: Dna, color: "text-blue-300/60", editorSection: "Anatomy" },
   care: { label: "Care & Use", icon: Shirt, color: "text-blue-300/60", editorSection: "Care & Use" },
+  sources: { label: "Sources", icon: Link2, color: "text-blue-300/60" },
   seeAlso: { label: "See Also", icon: Link2, color: "text-blue-300/70", editorSection: "See Also" },
   contactSheet: { label: "Contact Sheet", icon: ImageIcon, color: "text-blue-300/70", editorSection: "Gallery" },
 };

@@ -10,6 +10,7 @@
  * beyond what the caller passes in.
  */
 
+import { getProfileSources } from "../data/profile-sources";
 import {
   anatomyData,
   careData,
@@ -116,6 +117,7 @@ const PLATE_ZONE_PREFS: [PlateType, Zone[]][] = [
   /* Ring 3 — Deep knowledge */
   ["process",        ["below", "below-left", "below-right", "left", "right", "above", "above-left", "above-right"]],
   ["care",           ["below-right", "below", "right", "below-left", "left", "above-right", "above", "above-left"]],
+  ["sources",        ["below-left", "below", "below-right", "left", "right", "above-left", "above", "above-right"]],
 ];
 
 /* ══════════════════════════════════════════════════════════
@@ -156,6 +158,8 @@ function filterAvailablePlates(fiberId: string): [PlateType, Zone[]][] {
         return !!anatomyData[fiberId];
       case "care":
         return !!careData[fiberId];
+      case "sources":
+        return getProfileSources(fiberId).length > 0;
       case "quote":
         return (dataSource.getQuoteData()[fiberId] ?? []).length > 0;
       case "youtubeEmbed":

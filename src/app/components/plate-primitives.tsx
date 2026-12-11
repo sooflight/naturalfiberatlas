@@ -167,6 +167,7 @@ export const densityByPlate: Record<string, number> = {
   process: 0.8,
   anatomy: 0.75,
   care: 0.8,
+  sources: 0.6,
   seeAlso: 0.3,
   contactSheet: 0.1,
 };
@@ -196,6 +197,7 @@ export const plateLabelMap: Partial<Record<PlateType, string>> = {
   process: "Process",
   anatomy: "Anatomy",
   care: "Care & Use",
+  sources: "Sources",
   seeAlso: "See Also",
 };
 
