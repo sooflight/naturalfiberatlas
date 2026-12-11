@@ -31,3 +31,7 @@ export function buildProfileDescription(profile: {
 export function buildProfileTitle(name: string): string {
   return `${name} — ${SEO_SITE_NAME}`;
 }
+
+/** Description for /about (kept distinct from the home page description). */
+export const ABOUT_PAGE_DESCRIPTION =
+  "About the Natural Fiber Atlas: a visual reference on natural fibers, textile techniques and natural dyes, researched and designed by sooflight.studio for designers, students and researchers.";
