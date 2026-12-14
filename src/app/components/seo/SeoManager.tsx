@@ -10,7 +10,7 @@ import {
   toShareImageUrl,
 } from "../../config/site";
 import { isPublicBrowseCatalogProfileId } from "../../data/public-catalog-gate";
-import { buildProfileDescription } from "../../seo/profile-seo";
+import { ABOUT_PAGE_DESCRIPTION, buildProfileDescription } from "../../seo/profile-seo";
 import { applyDocumentSeo } from "../../utils/document-seo";
 import { parseFiberPath } from "../../utils/hash-routing";
 
@@ -45,12 +45,13 @@ export function SeoManager() {
 
     if (location.pathname === "/about") {
       title = `About — ${SITE_NAME}`;
+      pageDescription = ABOUT_PAGE_DESCRIPTION;
       robots = null;
       jsonLd = {
         "@context": "https://schema.org",
         "@type": "WebPage",
         name: title,
-        description: defaultDescription,
+        description: ABOUT_PAGE_DESCRIPTION,
         url: canonicalHref,
         isPartOf: { "@type": "WebSite", name: SITE_NAME },
       };

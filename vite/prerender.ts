@@ -22,6 +22,7 @@ import fs from 'fs'
 import path from 'path'
 import type { PrerenderManifest, PrerenderProfile } from '../src/app/seo/prerender-manifest'
 import { generateSeoStaticFiles } from './seo-static'
+import { ABOUT_PAGE_DESCRIPTION } from '../src/app/seo/profile-seo'
 
 export const PRERENDER_CHILD_FLAG = 'NFA_PRERENDER_CHILD'
 
@@ -258,7 +259,7 @@ export async function prerenderSite(root: string, env: Record<string, string>): 
       template,
       {
         title: `About — ${m.siteName}`,
-        description: m.defaultDescription,
+        description: ABOUT_PAGE_DESCRIPTION,
         canonical: `${origin}/about`,
         ogType: 'website',
         ogImage: m.defaultShareImage,
@@ -354,6 +355,43 @@ export async function prerenderSite(root: string, env: Record<string, string>): 
   })
   write(path.join(dist, 'sitemap.xml'), sitemap)
   write(path.join(dist, 'robots.txt'), robots)
+  write(path.join(dist, 'llms.txt'), buildLlmsTxt(m, publicProfiles))
 
   return { publicProfiles: publicProfiles.length, unlistedProfiles: unlistedWritten }
 }
+
+/**
+ * llms.txt (https://llmstxt.org): a plain-markdown map of the Atlas for AI assistants and
+ * answer engines — what the site is, and one line per public profile with its URL.
+ */
+function buildLlmsTxt(m: PrerenderManifest, profiles: PrerenderProfile[]): string {
+  const origin = m.origin.replace(/\/$/, '')
+  const groups = new Map<string, PrerenderProfile[]>()
+  for (const p of profiles) {
+    const list = groups.get(p.category) ?? []
+    list.push(p)
+    groups.set(p.category, list)
+  }
+  const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim()
+  const sections = [...groups.entries()]
+    .sort(([a], [b]) => (CATEGORY_PLURAL[a] ?? a).localeCompare(CATEGORY_PLURAL[b] ?? b))
+    .map(([cat, list]) => {
+      const lines = list
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((p) => `- [${p.name}](${origin}/fiber/${encodeURIComponent(p.id)}): ${oneLine(p.description)}`)
+      return `## ${CATEGORY_PLURAL[cat] ?? cat}\n\n${lines.join('\n')}`
+    })
+  return `# ${m.siteName}
+
+> ${oneLine(m.defaultDescription)}
+
+A public visual reference on natural plant and animal fibers, regenerated cellulose (rayons), textile techniques and natural dyes. Each profile covers origin, processing, fiber anatomy, properties, care, world names and, where available, cited sources. Designed, researched and built by sooflight.studio.
+
+- [About the Atlas](${origin}/about)
+- [Sitemap](${origin}/sitemap.xml)
+
+${sections.join('\n\n')}
+`
+}
+
